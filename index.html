@@ -1,435 +1,1776 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="id">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Rekon MMKI</title>
-<meta name="claude:search" content="Aplikasi rekonsiliasi PO customer MMKI terhadap penjualan Intac. Upload file GR/invoicing customer dan file DO Intac, lalu lihat status Sesuai, Selisih (GAP) dan Belum GR per PO, detail item, dan ekspor ke Excel.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
-<style>
-/* Layout: toolbar upload + ringkasan di atas, tabel PO di tengah, panel detail PO dari kanan */
-:root{
-  --bg:#f6f7f5; --surface:#ffffff; --fg:#1b2420; --muted:#66716b; --line:#dfe4df;
-  --accent:#1f5f4a; --accent-fg:#ffffff; --accent-soft:#e3efe9;
-  --ok:#1d7a4a; --ok-bg:#e0f2e7;
-  --gap:#b3261e; --gap-bg:#fbe4e1;
-  --wait:#9a6200; --wait-bg:#fdf0d3;
-  --info:#44546a; --info-bg:#e6eaf0;
-  --shadow:0 8px 30px rgba(20,30,25,.18);
-  --font:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
-  --mono:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
-}
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
-  --bg:#101512; --surface:#171d19; --fg:#e6ece8; --muted:#8e9a93; --line:#2a332e;
-  --accent:#5fbf9a; --accent-fg:#0c1410; --accent-soft:#1d2e26;
-  --ok:#62d08f; --ok-bg:#183323; --gap:#ff8f86; --gap-bg:#3a1b19;
-  --wait:#f0b94d; --wait-bg:#38290e; --info:#9fb0c6; --info-bg:#222b36;
-  --shadow:0 8px 30px rgba(0,0,0,.5); color-scheme:dark}}
-:root[data-theme="dark"]{
-  --bg:#101512; --surface:#171d19; --fg:#e6ece8; --muted:#8e9a93; --line:#2a332e;
-  --accent:#5fbf9a; --accent-fg:#0c1410; --accent-soft:#1d2e26;
-  --ok:#62d08f; --ok-bg:#183323; --gap:#ff8f86; --gap-bg:#3a1b19;
-  --wait:#f0b94d; --wait-bg:#38290e; --info:#9fb0c6; --info-bg:#222b36;
-  --shadow:0 8px 30px rgba(0,0,0,.5); color-scheme:dark}
-*{box-sizing:border-box}
-body{background:var(--bg);color:var(--fg);font:14px/1.45 var(--font);padding-block:20px 48px;
-  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
-.wrap{width:100%;max-width:none;margin:0;display:flex;flex-direction:column;gap:16px}
-h1{font-size:22px;margin:0;letter-spacing:-.01em;text-wrap:balance}
-.sub{color:var(--muted);margin:2px 0 0}
-.top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px}
-.uploads{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;align-items:stretch}
-.drop{border:1.5px dashed var(--line);border-radius:6px;padding:10px 12px;display:flex;gap:10px;align-items:center;cursor:pointer;min-width:0;transition:border-color .15s,background .15s}
-.drop:hover,.drop.over{border-color:var(--accent);background:var(--accent-soft)}
-.drop.loaded{border-style:solid}
-.drop b{display:block}
-.drop small{color:var(--muted);display:block;overflow-wrap:anywhere}
-.drop .ic{width:34px;height:34px;border-radius:6px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
-.drop input{display:none}
-.settings{display:flex;flex-direction:column;justify-content:center;gap:4px;font-size:12px;color:var(--muted)}
-.settings input{width:90px;font:inherit;padding:5px 7px;border:1px solid var(--line);border-radius:5px;background:var(--bg);color:var(--fg)}
-.notice{padding:8px 12px;border-radius:6px;background:var(--info-bg);color:var(--info);font-size:13px}
-.notice.err{background:var(--gap-bg);color:var(--gap)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.tile{padding:12px 14px;text-align:left;font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;display:flex;flex-direction:column;gap:2px;position:relative}
-.tile:hover{border-color:var(--accent)}
-.tile.on{outline:2px solid var(--accent);outline-offset:-1px}
-.tile .l{font-size:12px;color:var(--muted);display:flex;align-items:center;gap:6px}
-.tile .n{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
-.tile .s{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
-.dot{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
-.d-ok{background:var(--ok)}.d-gap{background:var(--gap)}.d-wait{background:var(--wait)}.d-info{background:var(--info)}.d-all{background:var(--fg)}
-.money{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0;padding:0}
-.money div{padding:10px 14px;border-right:1px solid var(--line)}
-.money div:last-child{border:0}
-.money span{display:block;font-size:12px;color:var(--muted)}
-.money b{font-size:17px;font-variant-numeric:tabular-nums}
-.bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.bar input[type=search]{flex:1 1 220px;min-width:0;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
-.bar select{font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--fg)}
-.btn{font:inherit;font-weight:600;padding:8px 14px;border-radius:6px;border:1px solid var(--accent);background:var(--accent);color:var(--accent-fg);cursor:pointer}
-.btn.ghost{background:transparent;color:var(--accent)}
-.btn:disabled{opacity:.5;cursor:not-allowed}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tbl{overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
-th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
-th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);background:var(--surface);position:sticky;top:0;cursor:pointer;user-select:none}
-th.r,td.r{text-align:right}
-tbody tr:not(.detail):hover{background:var(--accent-soft)}
-.plus{width:26px;height:26px;border-radius:5px;border:1px solid var(--accent);background:transparent;color:var(--accent);font:700 16px/1 var(--font);cursor:pointer}
-.plus[aria-expanded=true]{background:var(--accent);color:var(--accent-fg)}
-tr.detail td{white-space:normal;background:var(--bg);padding:10px 12px 14px}
-tr.detail>td{max-width:0}
-.dbox{display:flex;flex-direction:column;gap:10px}
-.dbox table{font-size:12.5px}
-.dbox th,.dbox td{padding:6px 8px;vertical-align:top}
-.dbox th{font-size:10.5px;letter-spacing:.04em;white-space:normal;line-height:1.25;vertical-align:bottom}
-.dbox td>div{line-height:1.5}
-.inner{border:1px solid var(--line);border-radius:6px;background:var(--surface);overflow-x:auto}
-.inner th{top:0}
-.inner td,.inner th{white-space:nowrap}
-.inner td:nth-child(3){white-space:normal;min-width:130px}
-.inner td:nth-child(1){min-width:170px}
-.note{font-size:11.5px;color:var(--muted);white-space:normal;max-width:220px;margin-left:26px;line-height:1.3}
-tr.st-gap td:first-child{box-shadow:inset 3px 0 var(--gap)}
-tr.st-ok td:first-child{box-shadow:inset 3px 0 var(--ok)}
-tr.st-wait td:first-child{box-shadow:inset 3px 0 var(--wait)}
-.mono{font-family:var(--mono);font-size:12px;letter-spacing:-.01em}
-.badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:99px;font-size:12px;font-weight:600}
-.b-ok{background:var(--ok-bg);color:var(--ok)}.b-gap{background:var(--gap-bg);color:var(--gap)}
-.b-wait{background:var(--wait-bg);color:var(--wait)}.b-info{background:var(--info-bg);color:var(--info)}
-.neg{color:var(--gap);font-weight:600}.zero{color:var(--muted)}.pos{color:var(--wait);font-weight:600}
-.chips{display:flex;gap:6px;flex-wrap:wrap}
-.pager{display:flex;gap:10px;align-items:center;justify-content:flex-end;padding:10px 12px;color:var(--muted);font-size:13px}
-/* drawer */
-.scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:20}
-.drawer{position:fixed;top:0;right:0;bottom:0;width:min(980px,100%);background:var(--bg);z-index:21;box-shadow:var(--shadow);display:flex;flex-direction:column;
-  padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-.dh{display:flex;gap:12px;justify-content:space-between;align-items:flex-start;padding:16px;border-bottom:1px solid var(--line);background:var(--surface)}
-.dh h2{margin:0;font-size:18px}
-.db{overflow:auto;padding:16px;display:flex;flex-direction:column;gap:16px;padding-right:max(16px,env(safe-area-inset-right,0px))}
-.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
-.kv div{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 12px}
-.kv span{display:block;font-size:12px;color:var(--muted)}.kv b{font-variant-numeric:tabular-nums}
-h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
-.mark{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;font-size:12px;font-weight:700;margin-right:6px}
-.sbx summary{padding:12px 14px;cursor:pointer;font-weight:600}
-.sbin{padding:0 14px 14px;display:flex;flex-direction:column;gap:10px}
-.sbrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.sbrow input{font:inherit;padding:7px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);min-width:0;flex:1 1 180px}
-.empty{padding:40px 16px;text-align:center;color:var(--muted)}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.two>div{min-width:0}
-@media (max-width:760px){.uploads{grid-template-columns:1fr}.two{grid-template-columns:1fr}.money div{border-right:0;border-bottom:1px solid var(--line)}}
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-html{-webkit-text-size-adjust:100%}
-body{margin:0}
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Recon MMKI — Invoice vs INTACS</title>
+
+  <!-- PWA Manifest as Data URI -->
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Recon%20MMKI%20-%20Invoice%20vs%20INTACS%22%2C%22short_name%22%3A%22ReconMMKI%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%23f8fafc%22%2C%22theme_color%22%3A%22%230f172a%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB4bWxucz0naHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmcnIHZpZXdCb3g9JzAgMCAxMDAgMTAwJz48cmVjdCB3aWR0aD0nMTAwJyBoZWlnaHQ9JzEwMCcgcng9JzIyJyBmaWxsPScjMGYxNzJhJy8%2BPHRleHQgeD0nNTAlJyB5PSc1OCUnIGZvbnQtc2l6ZT0nNDgnIGZvbnQtZmFtaWx5PSdBcmlhbCwgc2Fucy1zZXJpZicgZm9udC13ZWlnaHQ9J2JvbGQnIGZpbGw9JyMzOGJkZjgnIHRleHQtYW5jaG9yPSdtaWRkbGUnPk1NPC90ZXh0Pjwvc3ZnPg%3D%3D%22%2C%22sizes%22%3A%22192x192%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D" />
+  <meta name="theme-color" content="#0f172a" />
+
+  <!-- Fonts & Tailwind CSS -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- SheetJS (xlsx) for direct Excel/CSV parsing in browser -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <style>
+    /* Full-page embed safe container for Blogger Widget */
+    #recon-mmki-root {
+      position: fixed;
+      inset: 0;
+      z-index: 999999;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 10% 10%, rgba(14, 165, 233, 0.08) 0%, transparent 40%),
+        radial-gradient(circle at 90% 15%, rgba(99, 102, 241, 0.07) 0%, transparent 42%),
+        radial-gradient(circle at 50% 95%, rgba(16, 185, 129, 0.06) 0%, transparent 45%),
+        #f8fafc;
+      color: #0f172a;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Glassmorphism Utilities */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.78);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(226, 232, 240, 0.9);
+      box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+    }
+
+    .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(226, 232, 240, 0.85);
+      box-shadow: 0 4px 20px -6px rgba(15, 23, 42, 0.06);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .glass-card:hover {
+      box-shadow: 0 10px 26px -10px rgba(15, 23, 42, 0.1);
+    }
+
+    /* Smooth Custom Scrollbar */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Responsive Layout: Desktop Sidebar vs Mobile Bottom Nav */
+    .app-sidebar {
+      display: flex;
+      width: 260px;
+      flex-shrink: 0;
+    }
+    .app-bottom-nav {
+      display: none;
+    }
+    .app-main-content {
+      padding-bottom: 24px;
+    }
+
+    @media (max-width: 900px) {
+      .app-sidebar {
+        display: none !important;
+      }
+      .app-bottom-nav {
+        display: flex !important;
+      }
+      .app-main-content {
+        padding-bottom: 92px !important;
+      }
+    }
+
+    /* Toast animation */
+    @keyframes slideInToast {
+      from { opacity: 0; transform: translateY(-16px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-anim {
+      animation: slideInToast 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Utility hidden */
+    .is-hidden {
+      display: none !important;
+    }
+  </style>
 </head>
 <body>
+  <div id="recon-mmki-root">
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 right-4 z-[1000010] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
 
-<div class="wrap">
-  <div class="top">
-    <div>
-      <h1>Rekon MMKI</h1>
-      <p class="sub">Invoice customer MMKI dibandingkan dengan penjualan Intac, per PO dan per item (PO + Part No).</p>
+    <!-- Preview Mode Badge (Hidden when IS_PREVIEW = false) -->
+    <div id="preview-badge" class="is-hidden fixed bottom-20 md:bottom-4 right-4 z-[1000005] bg-amber-500/95 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 backdrop-blur-md">
+      <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+      Mode Preview Aktif
     </div>
-    <button class="btn" id="btnExport" disabled>Ekspor Excel</button>
-  </div>
 
-  <div class="panel uploads">
-    <label class="drop" id="dropC" for="fileC">
-      <span class="ic">C</span>
-      <span style="min-width:0"><b>Data Customer (MMKI)</b><small id="infoC">Klik atau tarik file .xlsx (kolom PO No., Material No, Qty, Amount, GR No.)</small></span>
-      <input type="file" id="fileC" accept=".xlsx,.xls,.csv">
-    </label>
-    <label class="drop" id="dropI" for="fileI">
-      <span class="ic">I</span>
-      <span style="min-width:0"><b>Data Intac</b><small id="infoI">Klik atau tarik file .xlsx (kolom DONo, PO No, Part No, Qty, Amount)</small></span>
-      <input type="file" id="fileI" accept=".xlsx,.xls,.csv">
-    </label>
-  </div>
-  <div id="notice" class="notice" hidden></div>
-  <div class="panel empty" id="empty"><b>Belum ada data.</b><br>Upload file Customer MMKI dan file Intac di atas, hasil rekon langsung tampil. Data diproses di browser Anda.</div>
+    <!-- ==================== LOGIN SCREEN ==================== -->
+    <div id="login-view" class="flex-1 flex items-center justify-center p-4 overflow-y-auto custom-scroll">
+      <div class="glass-panel w-full max-w-md rounded-3xl p-7 sm:p-8">
+        <!-- Brand -->
+        <div class="flex items-center gap-3 mb-6">
+          <div class="w-12 h-12 rounded-2xl bg-slate-900 text-sky-400 flex items-center justify-center font-extrabold text-lg shadow-md">
+            MM
+          </div>
+          <div>
+            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Recon MMKI</h1>
+            <p class="text-xs text-slate-500 font-medium">Sales Order • PO • GR (Invoice vs INTACS)</p>
+          </div>
+        </div>
 
-  <details class="panel sbx" id="sbBox" hidden>
-    <summary>Riwayat rekon tersimpan (Supabase)</summary>
-    <div class="sbin" id="sbIn"></div>
-  </details>
+        <!-- Tabs: Admin vs Operator -->
+        <div class="grid grid-cols-2 p-1 bg-slate-100 rounded-2xl mb-6">
+          <button type="button" id="tab-admin" class="py-2.5 text-sm font-semibold rounded-xl transition-all bg-white text-slate-900 shadow-sm">
+            Admin
+          </button>
+          <button type="button" id="tab-operator" class="py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700">
+            Operator
+          </button>
+        </div>
 
-  <div id="app" hidden>
-    <div class="tiles" id="tiles"></div>
-  </div>
-  <div class="panel money" id="money" hidden></div>
+        <!-- Admin Form (Supabase Auth) -->
+        <form id="form-login-admin" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Email Admin</label>
+            <input type="email" id="admin-email" required placeholder="admin@mmki.co.id"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/90 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 text-sm transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Password</label>
+            <input type="password" id="admin-password" required placeholder="••••••••"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/90 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 text-sm transition" />
+          </div>
+          <button type="submit" id="btn-submit-admin"
+            class="w-full py-3 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm shadow-lg shadow-slate-900/15 transition active:scale-[0.99]">
+            Masuk sebagai Admin
+          </button>
+        </form>
 
-  <div id="listWrap" hidden>
-    <div class="bar" style="margin-bottom:10px">
-      <input type="search" id="q" placeholder="Cari No. PO atau Part No" aria-label="Cari PO atau Part No">
-      <select id="sortSel" aria-label="Urutkan">
-        <option value="absdiff">Selisih terbesar</option>
-        <option value="po">No. PO</option>
-        <option value="intac">Nilai Intac terbesar</option>
-        <option value="age">DO terlama belum GR</option>
-      </select>
+        <!-- Operator Form (app_users table) -->
+        <form id="form-login-operator" class="space-y-4 is-hidden">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username / ID Operator</label>
+            <input type="text" id="operator-username" required placeholder="operator01"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/90 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 text-sm transition" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Password</label>
+            <input type="password" id="operator-password" required placeholder="••••••••"
+              class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/90 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 text-sm transition" />
+          </div>
+          <button type="submit" id="btn-submit-operator"
+            class="w-full py-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-semibold text-sm shadow-lg shadow-sky-600/20 transition active:scale-[0.99]">
+            Masuk sebagai Operator
+          </button>
+        </form>
+
+        <!-- Quick Login (ONLY visible when IS_PREVIEW = true) -->
+        <div id="quick-login-box" class="is-hidden mt-6 pt-5 border-t border-slate-200">
+          <p class="text-[11px] font-semibold text-amber-600 uppercase tracking-wider text-center mb-2.5">Akses Cepat (Mode Preview)</p>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button type="button" id="btn-quick-admin"
+              class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
+              Quick Login Admin
+            </button>
+            <button type="button" id="btn-quick-operator"
+              class="py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition">
+              Quick Login Operator
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="panel">
-      <div class="tbl"><table>
-        <thead><tr>
-          <th style="width:44px"></th><th>No. PO</th><th>Status</th><th class="r">Item</th><th class="r">Sesuai</th><th class="r">Selisih</th><th class="r">Belum GR</th>
-          <th class="r">Amount Intac</th><th class="r">Amount Customer</th><th class="r">Selisih</th><th class="r">Umur DO</th>
-        </tr></thead>
-        <tbody id="rows"></tbody>
-      </table></div>
-      <div class="pager"><span id="count"></span><button class="btn ghost" id="more" hidden>Tampilkan lebih banyak</button></div>
+
+    <!-- ==================== MAIN APPLICATION ==================== -->
+    <div id="app-view" class="is-hidden flex-1 flex h-full overflow-hidden">
+      <!-- Desktop Fixed Sidebar -->
+      <aside class="app-sidebar glass-panel border-r border-slate-200/80 flex-col justify-between p-5 z-20">
+        <div>
+          <div class="flex items-center gap-3 mb-8 px-1">
+            <div class="w-10 h-10 rounded-xl bg-slate-900 text-sky-400 flex items-center justify-center font-extrabold text-sm shadow">
+              MM
+            </div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 leading-tight">Recon MMKI</div>
+              <div class="text-[11px] text-slate-500">Invoice vs INTACS</div>
+            </div>
+          </div>
+
+          <nav class="space-y-1.5" id="sidebar-nav">
+            <button type="button" data-page="dashboard" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left bg-slate-900 text-white shadow-sm">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+              Dashboard
+            </button>
+            <button type="button" data-page="recon" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
+              Data Recon
+            </button>
+            <button type="button" data-page="upload" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+              Upload Excel
+            </button>
+            <button type="button" data-page="report" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              Laporan & Export
+            </button>
+            <button type="button" data-page="parts" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+              Master Part
+            </button>
+            <button type="button" data-page="users" id="nav-users-desktop" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+              Manajemen User
+            </button>
+          </nav>
+        </div>
+
+        <!-- User Profile & Logout -->
+        <div class="pt-4 border-t border-slate-200/80">
+          <div class="flex items-center gap-3 mb-3 px-1">
+            <div id="user-avatar" class="w-9 h-9 rounded-full bg-sky-100 text-sky-700 font-bold text-xs flex items-center justify-center shrink-0">AD</div>
+            <div class="min-w-0">
+              <div id="user-display-name" class="text-xs font-bold text-slate-900 truncate">Admin</div>
+              <div id="user-display-role" class="text-[10px] font-semibold uppercase tracking-wider text-sky-600">ADMIN</div>
+            </div>
+          </div>
+          <button type="button" id="btn-logout-desktop" class="w-full py-2 px-3 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 text-slate-600 text-xs font-semibold transition flex items-center justify-center gap-2">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+            Keluar
+          </button>
+        </div>
+      </aside>
+
+      <!-- Main Scrollable Content -->
+      <main class="app-main-content flex-1 overflow-y-auto custom-scroll p-4 sm:p-6 lg:p-8">
+        <!-- Mobile Top Bar -->
+        <div class="flex md:hidden items-center justify-between mb-4 glass-card rounded-2xl px-4 py-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-slate-900 text-sky-400 flex items-center justify-center font-bold text-xs">MM</div>
+            <div>
+              <div class="text-sm font-bold text-slate-900 leading-none">Recon MMKI</div>
+              <div id="mobile-user-label" class="text-[10px] text-slate-500 font-medium mt-0.5">Admin</div>
+            </div>
+          </div>
+          <button type="button" id="btn-logout-mobile" class="text-xs font-semibold text-rose-600 bg-rose-50 px-3 py-1.5 rounded-lg">Keluar</button>
+        </div>
+
+        <!-- ==================== PAGE: DASHBOARD ==================== -->
+        <section id="page-dashboard" class="space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Dashboard Rekonsiliasi</h2>
+              <p class="text-sm text-slate-500">Ringkasan pencocokan Sales Order, PO, dan GR antara Invoice & INTACS.</p>
+            </div>
+            <button type="button" id="btn-refresh-dashboard" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition self-start sm:self-auto">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+              Muat Ulang Data
+            </button>
+          </div>
+
+          <!-- KPI Grid -->
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
+            <div class="glass-card rounded-2xl p-5">
+              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Recon</div>
+              <div id="kpi-total" class="text-3xl font-extrabold text-slate-900 mt-2">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Baris hasil pencocokan</div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
+              <div class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Match</div>
+              <div id="kpi-match" class="text-3xl font-extrabold text-emerald-600 mt-2">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">PO, Part, Qty & Amount cocok</div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-amber-500">
+              <div class="text-xs font-semibold text-amber-600 uppercase tracking-wider">Selisih GR</div>
+              <div id="kpi-selisih-gr" class="text-3xl font-extrabold text-amber-600 mt-2">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Qty / Amount berbeda</div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-sky-500">
+              <div class="text-xs font-semibold text-sky-600 uppercase tracking-wider">Selisih PO Intacs</div>
+              <div id="kpi-po-intacs" class="text-3xl font-extrabold text-sky-600 mt-2">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Ada di INTACS, belum GR</div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-indigo-500">
+              <div class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Selisih PO Invoice</div>
+              <div id="kpi-po-invoice" class="text-3xl font-extrabold text-indigo-600 mt-2">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Ada GR, belum DO INTACS</div>
+            </div>
+            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-rose-500">
+              <div class="text-xs font-semibold text-rose-600 uppercase tracking-wider">Total Diff Amount</div>
+              <div id="kpi-diff-amount" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-2 truncate">0</div>
+              <div class="text-[11px] text-slate-400 mt-1">Akumulasi selisih nominal</div>
+            </div>
+          </div>
+
+          <!-- Progress Status Summary -->
+          <div class="glass-card rounded-2xl p-6">
+            <h3 class="text-sm font-bold text-slate-900 mb-4">Progress Tindak Lanjut Status</h3>
+            <div class="space-y-4">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1.5">
+                  <span class="text-rose-600">OPEN</span>
+                  <span id="status-open-text" class="text-slate-700">0 (0%)</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="status-open-bar" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1.5">
+                  <span class="text-amber-600">IN_PROGRESS</span>
+                  <span id="status-progress-text" class="text-slate-700">0 (0%)</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="status-progress-bar" class="h-full bg-amber-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1.5">
+                  <span class="text-emerald-600">RESOLVED</span>
+                  <span id="status-resolved-text" class="text-slate-700">0 (0%)</span>
+                </div>
+                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                  <div id="status-resolved-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: DATA RECON ==================== -->
+        <section id="page-recon" class="is-hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Data Recon</h2>
+              <p class="text-sm text-slate-500">Perbandingan otomatis berdasarkan kunci <span class="font-semibold text-slate-700">PO No + Part No / Material No</span>.</p>
+            </div>
+            <button type="button" id="btn-run-recon" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-lg shadow-slate-900/15 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+              Jalankan Rekonsiliasi Otomatis
+            </button>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="glass-card rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input type="text" id="recon-search" placeholder="Cari PO No, Part No, Nama Part, DO/GR..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+            <select id="recon-filter-issue" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+              <option value="ALL">Semua Issue Type</option>
+              <option value="MATCH">MATCH</option>
+              <option value="SELISIH_GR">SELISIH_GR</option>
+              <option value="SELISIH_PO_INTACS">SELISIH_PO_INTACS</option>
+              <option value="SELISIH_PO_INVOICE">SELISIH_PO_INVOICE</option>
+            </select>
+            <select id="recon-filter-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+              <option value="ALL">Semua Status</option>
+              <option value="OPEN">OPEN</option>
+              <option value="IN_PROGRESS">IN_PROGRESS</option>
+              <option value="RESOLVED">RESOLVED</option>
+            </select>
+          </div>
+
+          <!-- Expand / Collapse Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <p class="text-xs text-slate-500">Klik tombol <span class="font-bold text-slate-700">+</span> pada baris PO untuk melihat rincian detail per Part No.</p>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-expand-all" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition">
+                Expand All (+)
+              </button>
+              <button type="button" id="btn-collapse-all" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition">
+                Collapse All (-)
+              </button>
+            </div>
+          </div>
+
+          <!-- Recon Table (Grouped by PO with Expandable Details) -->
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-left border-collapse min-w-[960px]">
+                <thead>
+                  <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th class="px-3 py-3.5 w-12 text-center">+/-</th>
+                    <th class="px-4 py-3.5">PO No</th>
+                    <th class="px-4 py-3.5 text-center">Jml Part</th>
+                    <th class="px-4 py-3.5 text-right">Qty Intacs</th>
+                    <th class="px-4 py-3.5 text-right">Qty Inv</th>
+                    <th class="px-4 py-3.5 text-right">Diff Qty</th>
+                    <th class="px-4 py-3.5 text-right">Amt Intacs</th>
+                    <th class="px-4 py-3.5 text-right">Amt Inv</th>
+                    <th class="px-4 py-3.5 text-right">Diff Amount</th>
+                    <th class="px-4 py-3.5">Status PO</th>
+                  </tr>
+                </thead>
+                <tbody id="recon-tbody" class="divide-y divide-slate-100 text-xs">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: UPLOAD EXCEL ==================== -->
+        <section id="page-upload" class="is-hidden space-y-6">
+          <div>
+            <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Upload / Import Excel</h2>
+            <p class="text-sm text-slate-500">Unggah file <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">.xlsx</code> atau <code class="bg-slate-100 px-1.5 py-0.5 rounded text-slate-700">.csv</code> langsung dari browser. Format tanggal dibersihkan otomatis ke <span class="font-semibold">MM/DD/YYYY</span>.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+            <!-- Card Upload INTACS -->
+            <div class="glass-card rounded-2xl p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">1. Sales Intac.xlsx</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Kolom: DONo, DODate, PO No, DN No, Currency, Inv ID, Part Name, Part No, Qty, Unit, Amount</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">INTACS</span>
+              </div>
+              <input type="file" id="file-intacs" accept=".xlsx,.xls,.csv"
+                class="block w-full text-xs text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer" />
+              <div class="flex items-center justify-between pt-2">
+                <span id="count-intacs" class="text-xs font-semibold text-slate-500">Tersimpan: 0 baris</span>
+                <button type="button" id="btn-upload-intacs" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow transition">
+                  Import INTACS
+                </button>
+              </div>
+            </div>
+
+            <!-- Card Upload Invoice GR -->
+            <div class="glass-card rounded-2xl p-6 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h3 class="text-base font-bold text-slate-900">2. InvoicingData.xlsx</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Kolom: Plant Code, PO No., GR No., GR Line, GR Date, Delivery Note, Material No, Material Name, Qty, Unit, Currency, Price, Amount, VAT %, VAT, Transaction Type, Status GR</p>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">INVOICE</span>
+              </div>
+              <input type="file" id="file-invoice" accept=".xlsx,.xls,.csv"
+                class="block w-full text-xs text-slate-600 file:mr-4 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer" />
+              <div class="flex items-center justify-between pt-2">
+                <span id="count-invoice" class="text-xs font-semibold text-slate-500">Tersimpan: 0 baris</span>
+                <button type="button" id="btn-upload-invoice" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow transition">
+                  Import Invoice GR
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="upload-log-box" class="is-hidden glass-card rounded-2xl p-4 text-xs text-slate-700 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto custom-scroll"></div>
+        </section>
+
+        <!-- ==================== PAGE: LAPORAN & EXPORT ==================== -->
+        <section id="page-report" class="is-hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Laporan Item Selisih</h2>
+              <p class="text-sm text-slate-500">Menampilkan seluruh baris non-MATCH yang memerlukan tindak lanjut.</p>
+            </div>
+            <button type="button" id="btn-export-csv" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Export ke CSV
+            </button>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-left border-collapse min-w-[760px]">
+                <thead>
+                  <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th class="px-4 py-3.5">PO No</th>
+                    <th class="px-4 py-3.5">Part No / Nama</th>
+                    <th class="px-4 py-3.5 text-right">Diff Qty</th>
+                    <th class="px-4 py-3.5 text-right">Diff Amount</th>
+                    <th class="px-4 py-3.5">Issue Type</th>
+                    <th class="px-4 py-3.5">Status</th>
+                    <th class="px-4 py-3.5">Catatan</th>
+                  </tr>
+                </thead>
+                <tbody id="report-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: MANAJEMEN USER (ADMIN ONLY) ==================== -->
+        <section id="page-users" class="is-hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Manajemen User Operator</h2>
+              <p class="text-sm text-slate-500">Kelola akun operator di tabel <code class="bg-slate-100 px-1.5 py-0.5 rounded">app_users</code>.</p>
+            </div>
+            <button type="button" id="btn-open-add-user" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow transition">
+              + Tambah Operator
+            </button>
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-left border-collapse min-w-[600px]">
+                <thead>
+                  <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th class="px-4 py-3.5">Username</th>
+                    <th class="px-4 py-3.5">Nama Lengkap</th>
+                    <th class="px-4 py-3.5">Role</th>
+                    <th class="px-4 py-3.5">Status</th>
+                    <th class="px-4 py-3.5 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="users-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PAGE: MASTER PART ==================== -->
+        <section id="page-parts" class="is-hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Master Part</h2>
+              <p class="text-sm text-slate-500">Referensi utama ID Part, Part No, Part Name, dan Price. Perubahan harga di sini otomatis digunakan saat rekonsiliasi.</p>
+            </div>
+            <button type="button" id="btn-open-add-part" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow transition">
+              + Tambah Master Part
+            </button>
+          </div>
+
+          <div class="glass-card rounded-2xl p-4">
+            <input type="text" id="part-search" placeholder="Cari ID Part, Part No, atau Part Name..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+          </div>
+
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-left border-collapse min-w-[680px]">
+                <thead>
+                  <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th class="px-4 py-3.5">ID Part</th>
+                    <th class="px-4 py-3.5">Part No</th>
+                    <th class="px-4 py-3.5">Part Name</th>
+                    <th class="px-4 py-3.5 text-right">Price (IDR)</th>
+                    <th class="px-4 py-3.5 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="parts-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Mobile Floating Bottom Navigation Bar -->
+      <nav class="app-bottom-nav fixed bottom-3 left-3 right-3 glass-panel rounded-2xl px-2 py-2 justify-around items-center z-30 shadow-xl" id="mobile-nav">
+        <button type="button" data-page="dashboard" class="mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold text-sky-600 bg-sky-50">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          Home
+        </button>
+        <button type="button" data-page="recon" class="mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"/></svg>
+          Recon
+        </button>
+        <button type="button" data-page="upload" class="mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+          Upload
+        </button>
+        <button type="button" data-page="report" class="mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          Laporan
+        </button>
+        <button type="button" data-page="parts" class="mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          Part
+        </button>
+        <button type="button" data-page="users" id="nav-users-mobile" class="mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+          User
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== MODAL: EDIT RECON ==================== -->
+    <div id="modal-recon" class="is-hidden fixed inset-0 z-[1000008] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel w-full max-w-lg rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900">Detail & Tindak Lanjut Recon</h3>
+          <button type="button" id="btn-close-recon-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+        <div id="modal-recon-summary" class="bg-slate-50 rounded-2xl p-4 text-xs space-y-1.5 border border-slate-200"></div>
+        <form id="form-edit-recon" class="space-y-4">
+          <input type="hidden" id="edit-recon-id" />
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Status Tindak Lanjut</label>
+            <select id="edit-recon-status" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm">
+              <option value="OPEN">OPEN</option>
+              <option value="IN_PROGRESS">IN_PROGRESS</option>
+              <option value="RESOLVED">RESOLVED</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Catatan (Notes)</label>
+            <textarea id="edit-recon-notes" rows="3" placeholder="Tuliskan alasan selisih atau tindak lanjut..."
+              class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30"></textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="btn-cancel-recon-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Simpan Perubahan</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: TAMBAH USER ==================== -->
+    <div id="modal-user" class="is-hidden fixed inset-0 z-[1000008] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel w-full max-w-md rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-slate-900">Tambah Akun Operator</h3>
+          <button type="button" id="btn-close-user-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+        <form id="form-add-user" class="space-y-3.5">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Username</label>
+            <input type="text" id="new-user-username" required placeholder="operator02" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Nama Lengkap</label>
+            <input type="text" id="new-user-fullname" required placeholder="Budi Santoso" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
+            <input type="password" id="new-user-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="btn-cancel-user-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Simpan User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: TAMBAH / EDIT MASTER PART ==================== -->
+    <div id="modal-part" class="is-hidden fixed inset-0 z-[1000008] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel w-full max-w-md rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 id="modal-part-title" class="text-lg font-bold text-slate-900">Tambah Master Part</h3>
+          <button type="button" id="btn-close-part-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+        <form id="form-save-part" class="space-y-3.5">
+          <input type="hidden" id="part-edit-id" />
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">ID Part</label>
+            <input type="text" id="part-code-input" required placeholder="PT-001" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Part No</label>
+            <input type="text" id="part-no-input" required placeholder="21710W070P" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Part Name</label>
+            <input type="text" id="part-name-input" required placeholder="BRACKET ASSY" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Price (IDR)</label>
+            <input type="number" id="part-price-input" required min="0" step="0.01" placeholder="150000" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="btn-cancel-part-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Simpan Part</button>
+          </div>
+        </form>
+      </div>
     </div>
   </div>
-</div>
 
+  <!-- ==================== MAIN APPLICATION MODULE ==================== -->
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
 
+    // =========================================================================
+    // 1. KONFIGURASI DEPLOYMENT & INISIALISASI SUPABASE
+    // =========================================================================
+    const IS_PREVIEW = true; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
+    const SUPABASE_URL = "URL_SUPABASE_ANDA";
+    const SUPABASE_ANON_KEY = "ANON_KEY_ANDA";
+    const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith('http'))
+      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
-<script src="config.js"></script>
-<script>
-(function(){
-const $=s=>document.querySelector(s);
-const fmt=n=>Math.round(n).toLocaleString('id-ID');
-const fq=n=>(+n).toLocaleString('id-ID',{maximumFractionDigits:2});
-const fs=n=>(n>0?'+':n<0?'−':'')+Math.abs(Math.round(n)).toLocaleString('id-ID');
-const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const dstr=d=>d?d.slice(0,4)+'-'+d.slice(4,6)+'-'+d.slice(6,8):'';
-
-const OPEN=new Set();
-let DC=null, DI=null, srcNote={c:'',i:''}, R=null, filter='all', shown=100;
-
-// ---------- parsing ----------
-const norm=h=>String(h||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const ALIAS={
- c:{po:['pono','nopo','ponumber'],mat:['materialno','partno','material'],name:['materialname','partname'],qty:['qty','quantity'],amt:['amount'],price:['price'],gr:['grno'],grdate:['grdate'],dn:['deliverynote']},
- i:{po:['pono','nopo'],mat:['partno','materialno'],name:['partname','materialname'],qty:['qty'],amt:['amount'],do:['dono','donumber'],dodate:['dodate']}
-};
-const toNum=v=>{if(typeof v==='number')return v;const x=parseFloat(String(v??'').replace(/,/g,''));return isNaN(x)?0:x};
-const toDate=v=>{
-  if(v instanceof Date&&!isNaN(v)){return v.getFullYear()+String(v.getMonth()+1).padStart(2,'0')+String(v.getDate()).padStart(2,'0')}
-  const s=String(v??'').replace(/[^0-9]/g,'');return s.length>=8?s.slice(0,8):'';
-};
-function readSheet(buf,kind){
-  const wb=XLSX.read(buf,{type:'array',cellDates:true});
-  const ws=wb.Sheets[wb.SheetNames[0]];
-  const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:''});
-  let hi=rows.findIndex(r=>r.some(c=>ALIAS[kind].po.includes(norm(c))));
-  if(hi<0)throw new Error('Kolom "PO No" tidak ditemukan. Periksa apakah ini file '+(kind==='c'?'Customer':'Intac')+'.');
-  const head=rows[hi].map(norm), idx={};
-  for(const k in ALIAS[kind]){idx[k]=head.findIndex(h=>ALIAS[kind][k].includes(h))}
-  const need=kind==='c'?['po','mat','qty','amt']:['po','mat','qty','amt'];
-  const miss=need.filter(k=>idx[k]<0);
-  if(miss.length)throw new Error('Kolom wajib tidak ditemukan: '+miss.join(', '));
-  const g=(r,k)=>idx[k]>=0?r[idx[k]]:'';
-  const out=[];
-  for(const r of rows.slice(hi+1)){
-    const po=String(g(r,'po')).trim(); if(!po)continue;
-    if(kind==='c')out.push([po,String(g(r,'mat')).trim().toUpperCase(),String(g(r,'name')).trim(),toNum(g(r,'qty')),toNum(g(r,'amt')),toNum(g(r,'price')),String(g(r,'gr')).trim(),toDate(g(r,'grdate')),String(g(r,'dn')).trim()]);
-    else out.push([po,String(g(r,'mat')).trim().toUpperCase(),String(g(r,'name')).trim(),toNum(g(r,'qty')),toNum(g(r,'amt')),String(g(r,'do')).trim(),toDate(g(r,'dodate'))]);
-  }
-  if(!out.length)throw new Error('Tidak ada baris data.');
-  return out;
-}
-
-// ---------- reconcile ----------
-function reconcile(){
-  const tol=1;
-  const items=new Map(); // po -> Map(mat -> item)
-  const get=(po,mat,name)=>{
-    let m=items.get(po); if(!m){m=new Map();items.set(po,m)}
-    let it=m.get(mat); if(!it){it={po,mat,name:name||'',qi:0,ai:0,qc:0,ac:0,dos:[],grs:[],inI:false,inC:false};m.set(mat,it)}
-    if(name&&!it.name)it.name=name; return it;
-  };
-  let maxDO='';
-  for(const r of DI){const it=get(r[0],r[1],r[2]);it.inI=true;it.qi+=r[3];it.ai+=r[4];it.dos.push({no:r[5],date:r[6],qty:r[3],amt:r[4],mat:r[1],name:r[2]});if(r[6]>maxDO)maxDO=r[6]}
-  for(const r of DC){const it=get(r[0],r[1],r[2]);it.inC=true;it.qc+=r[3];it.ac+=r[4];it.grs.push({no:r[6],date:r[7],dn:r[8],qty:r[3],amt:r[4],price:r[5],mat:r[1],name:r[2]})}
-  const ref=maxDO?new Date(maxDO.slice(0,4),+maxDO.slice(4,6)-1,+maxDO.slice(6,8)):new Date();
-  const age=d=>d?Math.max(0,Math.round((ref-new Date(d.slice(0,4),+d.slice(4,6)-1,+d.slice(6,8)))/864e5)):0;
-  const pos=[];
-  for(const [po,m] of items){
-    const P={po,lines:[],qi:0,qc:0,ai:0,ac:0,nOk:0,nGap:0,nWait:0,nOnlyC:0,age:0,dos:new Set(),grs:new Set()};
-    for(const it of m.values()){
-      it.dq=it.qc-it.qi; it.da=it.ac-it.ai;
-      it.pi=it.qi?it.ai/it.qi:0; it.pc=it.qc?it.ac/it.qc:0;
-      const sameQ=Math.abs(it.dq)<1e-6, sameA=Math.abs(it.da)<=tol;
-      if(it.inI&&!it.inC){it.st='wait';it.label='Belum GR';it.note='Ada di Intac, belum ada GR di customer'}
-      else if(!it.inI&&it.inC){it.st='gap';it.label='Tidak ada di Intac';it.note='Ada GR customer, tidak ada DO Intac'}
-      else if(sameQ&&sameA){it.st='ok';it.label='Sesuai';it.note=''}
-      else if(!sameQ){it.st='gap';it.label=it.dq<0?'Selisih Qty (kurang GR)':'Selisih Qty (lebih GR)';it.note='Qty customer '+(it.dq<0?'lebih sedikit':'lebih banyak')+' '+fq(Math.abs(it.dq))+' dari Intac'}
-      else{it.st='gap';it.label='Selisih Harga';it.note='Qty sama, harga satuan beda: Intac '+fmt(it.pi)+' vs Customer '+fmt(it.pc)}
-      it.age=it.st==='wait'||it.dq<0?Math.max(0,...it.dos.map(d=>age(d.date))):0;
-      P.lines.push(it);P.qi+=it.qi;P.qc+=it.qc;P.ai+=it.ai;P.ac+=it.ac;
-      if(it.st==='ok')P.nOk++;else if(it.st==='wait')P.nWait++;else P.nGap++;
-      if(it.age>P.age)P.age=it.age;
-      it.dos.forEach(d=>P.dos.add(d.no));it.grs.forEach(g=>P.grs.add(g.no));
+    // =========================================================================
+    // 2. SERVICE WORKER DINAMIS (PWA 1 FILE)
+    // =========================================================================
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      const swCode = `self.addEventListener('fetch', () => {});`;
+      const swBlob = new Blob([swCode], { type: 'application/javascript' });
+      const swUrl = URL.createObjectURL(swBlob);
+      navigator.serviceWorker.register(swUrl).catch(() => {});
     }
-    P.da=P.ac-P.ai;P.n=P.lines.length;
-    if(P.nWait===P.n)P.st='wait',P.label='Belum GR';
-    else if(P.nOk===P.n)P.st='ok',P.label='Sesuai';
-    else P.st='gap',P.label='Selisih';
-    P.lines.sort((a,b)=>({gap:0,wait:1,ok:2}[a.st]-{gap:0,wait:1,ok:2}[b.st])||a.mat.localeCompare(b.mat));
-    pos.push(P);
-  }
-  const sum=k=>pos.reduce((s,p)=>s+p[k],0);
-  R={pos,tol,ref:maxDO,
-    cnt:{all:pos.length,ok:pos.filter(p=>p.st==='ok').length,gap:pos.filter(p=>p.st==='gap').length,wait:pos.filter(p=>p.st==='wait').length},
-    ai:sum('ai'),ac:sum('ac'),lines:sum('n'),
-    lwait:sum('nWait'),lgap:sum('nGap'),lok:sum('nOk')};
-}
 
-// ---------- render ----------
-const badge=(st,l)=>`<span class="badge b-${st}"><span class="dot d-${st}"></span>${esc(l)}</span>`;
-const dcell=v=>`<span class="${Math.abs(v)<0.5?'zero':v<0?'neg':'pos'}">${Math.abs(v)<0.5?'0':fs(v)}</span>`;
-function render(){
-  if(!R)return;
-  setTimeout(()=>window.dispatchEvent(new Event('rekon:updated')),0);
-  $('#app').hidden=$('#money').hidden=$('#listWrap').hidden=false;$('#empty').hidden=true;
-  $('#btnExport').disabled=false;
-  const c=R.cnt;
-  const T=[['all','Semua PO',c.all,R.lines+' item','d-all'],['ok','Sesuai',c.ok,'qty dan amount cocok','d-ok'],
-           ['gap','Selisih (GAP)',c.gap,R.lgap+' item bermasalah','d-gap'],['wait','Belum GR',c.wait,R.lwait+' item belum GR (semua PO)','d-wait']];
-  $('#tiles').innerHTML=T.map(t=>`<button class="tile ${filter===t[0]?'on':''}" data-f="${t[0]}"><span class="l"><span class="dot ${t[4]}"></span>${t[1]}</span><span class="n">${fmt(t[2])}</span><span class="s">${t[3]}</span></button>`).join('');
-  const dd=R.ac-R.ai;
-  $('#money').innerHTML=`<div><span>Amount Intac</span><b>Rp ${fmt(R.ai)}</b></div><div><span>Amount Customer</span><b>Rp ${fmt(R.ac)}</b></div><div><span>Selisih total</span><b class="${dd<0?'neg':''}">Rp ${fs(dd)}</b></div><div><span>DO Intac terbaru</span><b>${dstr(R.ref)||'-'}</b></div>`;
-  drawRows();
-}
-function filtered(){
-  const q=$('#q').value.trim().toUpperCase();
-  let a=R.pos.filter(p=>filter==='all'||p.st===filter);
-  if(q)a=a.filter(p=>p.po.includes(q)||p.lines.some(l=>l.mat.includes(q)||l.name.toUpperCase().includes(q)));
-  const s=$('#sortSel').value;
-  a.sort(s==='po'?(x,y)=>x.po.localeCompare(y.po):s==='intac'?(x,y)=>y.ai-x.ai:s==='age'?(x,y)=>y.age-x.age:(x,y)=>Math.abs(y.da)-Math.abs(x.da)||x.po.localeCompare(y.po));
-  return a;
-}
-function drawRows(){
-  const a=filtered(),v=a.slice(0,shown);
-  $('#rows').innerHTML=v.length?v.map(p=>`<tr class="st-${p.st}" data-po="${esc(p.po)}">
-    <td><button class="plus" data-po="${esc(p.po)}" aria-expanded="${OPEN.has(p.po)}" aria-label="Lihat detail PO ${esc(p.po)}">${OPEN.has(p.po)?'−':'+'}</button></td><td class="mono">${esc(p.po)}</td><td>${badge(p.st,p.label)}</td><td class="r">${p.n}</td>
-    <td class="r">${p.nOk||'<span class=zero>0</span>'}</td><td class="r">${p.nGap?`<span class=neg>${p.nGap}</span>`:'<span class=zero>0</span>'}</td><td class="r">${p.nWait?`<span class=pos>${p.nWait}</span>`:'<span class=zero>0</span>'}</td>
-    <td class="r">${fmt(p.ai)}</td><td class="r">${fmt(p.ac)}</td><td class="r">${dcell(p.da)}</td><td class="r">${p.age?p.age+' hari':'<span class=zero>-</span>'}</td></tr>${OPEN.has(p.po)?`<tr class="detail"><td colspan="11">${detailHTML(p)}</td></tr>`:''}`).join(''):`<tr><td colspan="11" class="empty">Tidak ada PO yang cocok dengan filter.</td></tr>`;
-  $('#count').textContent=`Menampilkan ${v.length} dari ${a.length} PO`;
-  $('#more').hidden=a.length<=shown;
-}
-function detailHTML(p){
-  const mk=st=>`<span class="mark b-${st}">${st==='ok'?'✓':st==='gap'?'≠':'○'}</span>`;
-  const uniq=(a,f)=>{const m=new Map();a.forEach(x=>{const k=f(x);if(!m.has(k))m.set(k,x)});return [...m.values()]};
-  const lst=(a,f)=>a.length?a.map(x=>`<div>${f(x)}</div>`).join(''):'<span class="zero">-</span>';
-  return `<div class="dbox"><h3>PO ${esc(p.po)} · ${p.n} item · ${p.dos.size} DO · ${p.grs.size} GR</h3><div class="tbl inner"><table><thead><tr>
-    <th>Status</th><th>Part No</th><th>Nama</th><th>No. DO</th><th>Tgl DO</th><th>No. GR</th><th>Tgl GR</th>
-    <th class="r">Qty Intac</th><th class="r">Qty Cust</th><th class="r">Δ Qty</th><th class="r">Hrg Intac</th><th class="r">Hrg Cust</th><th class="r">Amt Intac</th><th class="r">Amt Cust</th><th class="r">Δ Amt</th></tr></thead><tbody>
-    ${p.lines.map(l=>{const D=uniq(l.dos,d=>d.no),G=uniq(l.grs,g=>g.no);return `<tr class="st-${l.st}"><td>${mk(l.st)}${esc(l.label)}${l.note?`<div class="note">${esc(l.note)}</div>`:''}</td>
-      <td class="mono">${esc(l.mat)}</td><td>${esc(l.name)}</td>
-      <td class="mono">${lst(D,d=>esc(d.no))}</td><td>${lst(D,d=>dstr(d.date))}</td><td class="mono">${lst(G,g=>esc(g.no))}</td><td>${lst(G,g=>dstr(g.date))}</td>
-      <td class="r">${l.inI?fq(l.qi):'-'}</td><td class="r">${l.inC?fq(l.qc):'-'}</td><td class="r">${dcell(l.dq)}</td>
-      <td class="r">${l.inI?fmt(l.pi):'-'}</td><td class="r">${l.inC?fmt(l.pc):'-'}</td><td class="r">${l.inI?fmt(l.ai):'-'}</td><td class="r">${l.inC?fmt(l.ac):'-'}</td><td class="r">${dcell(l.da)}</td></tr>`}).join('')}
-    </tbody></table></div></div>`;
-}
+    // =========================================================================
+    // 3. STATE & DATA DUMMY (HANYA AKTIF SAAT IS_PREVIEW = true, MAX 2 PO)
+    // =========================================================================
+    let currentUser = null; // { name, role, username/email }
+    let expandedPOs = new Set(); // Track which PO rows are expanded (+)
 
-// ---------- events ----------
-function notice(msg,err){const n=$('#notice');n.textContent=msg||'';n.hidden=!msg;n.className='notice'+(err?' err':'')}
-function recompute(){if(DC&&DI){try{reconcile();render()}catch(e){notice('Gagal memproses: '+e.message,true)}}}
-async function load(file,kind){
-  try{
-    const rows=readSheet(await file.arrayBuffer(),kind);
-    if(kind==='c'){DC=rows;srcNote.c=file.name}else{DI=rows;srcNote.i=file.name}
-    const el=$(kind==='c'?'#infoC':'#infoI');
-    el.textContent=file.name+' · '+fmt(rows.length)+' baris';
-    $(kind==='c'?'#dropC':'#dropI').classList.add('loaded');
-    notice('');shown=100;recompute();
-  }catch(e){notice(file.name+': '+e.message,true)}
-}
-for(const [id,drop,kind] of [['#fileC','#dropC','c'],['#fileI','#dropI','i']]){
-  $(id).addEventListener('change',e=>{if(e.target.files[0])load(e.target.files[0],kind);e.target.value=''});
-  const d=$(drop);
-  d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});
-  d.addEventListener('dragleave',()=>d.classList.remove('over'));
-  d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');if(e.dataTransfer.files[0])load(e.dataTransfer.files[0],kind)});
-}
-$('#tiles').addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b){filter=b.dataset.f;shown=100;render()}});
-$('#q').addEventListener('input',()=>{shown=100;drawRows()});
-$('#sortSel').addEventListener('change',()=>{shown=100;drawRows()});
-$('#more').addEventListener('click',()=>{shown+=200;drawRows()});
-$('#rows').addEventListener('click',e=>{const b=e.target.closest('button.plus');if(!b)return;const po=b.dataset.po;OPEN.has(po)?OPEN.delete(po):OPEN.add(po);drawRows()});
-
-// ---------- export ----------
-$('#btnExport').addEventListener('click',async()=>{
-  if(!R)return;
-  const rekap=[['No. PO','Status','Jumlah item','Item sesuai','Item selisih','Item belum GR','Qty Intac','Qty Customer','Amount Intac','Amount Customer','Selisih (Cust-Intac)','Umur DO (hari)']];
-  const det=[['No. PO','Status PO','Part No','Nama Part','Status item','Keterangan','Qty Intac','Qty Customer','Selisih Qty','Harga Intac','Harga Customer','Amount Intac','Amount Customer','Selisih Amount','No. DO','Tgl DO','No. GR','Tgl GR']];
-  for(const p of R.pos.slice().sort((a,b)=>a.po.localeCompare(b.po))){
-    rekap.push([p.po,p.label,p.n,p.nOk,p.nGap,p.nWait,p.qi,p.qc,p.ai,p.ac,p.da,p.age]);
-    for(const l of p.lines)det.push([p.po,p.label,l.mat,l.name,l.label,l.note,l.qi,l.qc,l.dq,l.pi,l.pc,l.ai,l.ac,l.da,[...new Set(l.dos.map(d=>d.no))].join(', '),[...new Set(l.dos.map(d=>dstr(d.date)))].join(', '),[...new Set(l.grs.map(g=>g.no))].join(', '),[...new Set(l.grs.map(g=>dstr(g.date)))].join(', ')]);
-  }
-  const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rekap),'Rekap PO');
-  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(det),'Detail Item');
-  const data=XLSX.write(wb,{type:'array',bookType:'xlsx'});
-  const blob=new Blob([data],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Rekon MMKI '+(R.ref||'')+'.xlsx';
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),2000);
-});
-
-
-// ---------- supabase (opsional: aktif jika config.js diisi) ----------
-const CFG=window.REKON_CONFIG||{};
-if(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&window.supabase){
-  const sb=window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY);
-  let user=null,runs=[],msg='';
-  $('#sbBox').hidden=false;
-  const box=$('#sbIn');
-  const say=m=>{msg=m;draw()};
-  async function loadRuns(){
-    const {data,error}=await sb.from('rekon_runs').select('id,label,created_at,file_customer,file_intac,po_total,po_ok,po_gap,po_wait,amt_intac,amt_cust').order('created_at',{ascending:false}).limit(50);
-    if(error){msg='Gagal memuat riwayat: '+error.message}else runs=data;draw();
-  }
-  function draw(){
-    if(!user){
-      box.innerHTML=`<div class="sbrow"><input id="sbEmail" type="email" placeholder="Email" autocomplete="username"><input id="sbPass" type="password" placeholder="Password" autocomplete="current-password"><button class="btn" id="sbLogin">Masuk</button></div>${msg?`<div class="notice err">${esc(msg)}</div>`:''}`;
-      $('#sbLogin').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('#sbEmail').value.trim(),password:$('#sbPass').value});if(error)say('Login gagal: '+error.message)};
-      return;
-    }
-    box.innerHTML=`<div class="sbrow"><span style="color:var(--muted)">${esc(user.email)}</span><button class="btn ghost" id="sbOut">Keluar</button></div>
-      <div class="sbrow"><input id="sbLabel" placeholder="Nama rekon, mis. Rekon Des 2026 minggu 3"><button class="btn" id="sbSave" ${R?'':'disabled'}>Simpan hasil rekon ini</button></div>
-      ${msg?`<div class="notice">${esc(msg)}</div>`:''}
-      <div class="tbl"><table><thead><tr><th>Nama</th><th>Tanggal simpan</th><th class="r">PO</th><th class="r">Sesuai</th><th class="r">Selisih</th><th class="r">Belum GR</th><th class="r">Selisih amount</th><th></th></tr></thead><tbody>
-      ${runs.map(r=>`<tr><td>${esc(r.label||'-')}<div style="font-size:12px;color:var(--muted)">${esc(r.file_customer||'')} · ${esc(r.file_intac||'')}</div></td><td>${new Date(r.created_at).toLocaleString('id-ID')}</td><td class="r">${r.po_total}</td><td class="r">${r.po_ok}</td><td class="r">${r.po_gap}</td><td class="r">${r.po_wait}</td><td class="r">${fs(r.amt_cust-r.amt_intac)}</td>
-        <td><button class="btn ghost" data-open="${r.id}">Buka</button> <button class="btn ghost" data-del="${r.id}">Hapus</button></td></tr>`).join('')||'<tr><td colspan="8" class="empty">Belum ada rekon tersimpan.</td></tr>'}
-      </tbody></table></div>`;
-    $('#sbOut').onclick=()=>sb.auth.signOut();
-    $('#sbSave').onclick=async()=>{
-      if(!R)return;
-      const row={label:$('#sbLabel').value.trim()||('Rekon '+new Date().toLocaleDateString('id-ID')),file_customer:srcNote.c,file_intac:srcNote.i,ref_date:R.ref||null,
-        po_total:R.cnt.all,po_ok:R.cnt.ok,po_gap:R.cnt.gap,po_wait:R.cnt.wait,amt_intac:R.ai,amt_cust:R.ac,data:{c:DC,i:DI}};
-      say('Menyimpan...');
-      const {error}=await sb.from('rekon_runs').insert(row);
-      if(error)say('Gagal menyimpan: '+error.message);else{msg='Tersimpan.';loadRuns()}
+    let store = {
+      app_users: IS_PREVIEW ? [
+        { id: 'u1', username: 'operator01', password: '123', full_name: 'Operator MMKI', role: 'operator', is_active: true },
+        { id: 'u2', username: 'staff_gr', password: '123', full_name: 'Staff GR', role: 'operator', is_active: true }
+      ] : [],
+      intacs_records: IS_PREVIEW ? [
+        { id: 'int-1', do_no: 'DO-261201', do_date: '12/10/2026', po_no: '2004658770', dn_no: 'DN-8801', currency: 'IDR', inv_id: 'INV-9001', part_name: 'BRACKET ASSY', part_no: '21710W070P', qty: 100, unit: 'PCS', amount: 15000000 },
+        { id: 'int-2', do_no: 'DO-261202', do_date: '12/11/2026', po_no: '2004658770', dn_no: 'DN-8802', currency: 'IDR', inv_id: 'INV-9002', part_name: 'COVER COMP', part_no: '27125B000P', qty: 50, unit: 'PCS', amount: 7500000 },
+        { id: 'int-3', do_no: 'DO-261203', do_date: '12/12/2026', po_no: '2004659112', dn_no: 'DN-8805', currency: 'IDR', inv_id: 'INV-9003', part_name: 'RETAINER PLATE', part_no: '31120X110P', qty: 80, unit: 'PCS', amount: 8000000 }
+      ] : [],
+      invoice_records: IS_PREVIEW ? [
+        { id: 'inv-1', plant_code: 'MMKI', po_no: '2004658770', gr_no: 'GR-5001', gr_line: '10', gr_date: '12/10/2026', delivery_note: 'DN-8801', material_no: '21710W070P', material_name: 'BRACKET ASSY', qty: 100, unit: 'PCS', currency: 'IDR', price: 150000, amount: 15000000, vat_percent: 11, vat: 1650000, transaction_type: 'GR', status_gr: 'POSTED' },
+        { id: 'inv-2', plant_code: 'MMKI', po_no: '2004658770', gr_no: 'GR-5002', gr_line: '20', gr_date: '12/11/2026', delivery_note: 'DN-8802', material_no: '27125B000P', material_name: 'COVER COMP', qty: 45, unit: 'PCS', currency: 'IDR', price: 150000, amount: 6750000, vat_percent: 11, vat: 742500, transaction_type: 'GR', status_gr: 'POSTED' },
+        { id: 'inv-3', plant_code: 'MMKI', po_no: '2004659112', gr_no: 'GR-5009', gr_line: '10', gr_date: '12/12/2026', delivery_note: 'DN-8805', material_no: '31120X110P', material_name: 'RETAINER PLATE', qty: 80, unit: 'PCS', currency: 'IDR', price: 100000, amount: 8000000, vat_percent: 11, vat: 880000, transaction_type: 'GR', status_gr: 'POSTED' }
+      ] : [],
+      recon_results: IS_PREVIEW ? [
+        { id: 'rec-1', po_no: '2004658770', part_no: '21710W070P', part_name: 'BRACKET ASSY', do_no: 'DO-261201', gr_no: 'GR-5001', qty_intacs: 100, qty_invoice: 100, diff_qty: 0, amount_intacs: 15000000, amount_invoice: 15000000, diff_amount: 0, issue_type: 'MATCH', status: 'RESOLVED', notes: 'Sesuai dokumen DO dan GR.' },
+        { id: 'rec-2', po_no: '2004658770', part_no: '27125B000P', part_name: 'COVER COMP', do_no: 'DO-261202', gr_no: 'GR-5002', qty_intacs: 50, qty_invoice: 45, diff_qty: 5, amount_intacs: 7500000, amount_invoice: 6750000, diff_amount: 750000, issue_type: 'SELISIH_GR', status: 'OPEN', notes: 'Kurang GR 5 PCS, cek surat jalan.' },
+        { id: 'rec-3', po_no: '2004659112', part_no: '31120X110P', part_name: 'RETAINER PLATE', do_no: 'DO-261203', gr_no: 'GR-5009', qty_intacs: 80, qty_invoice: 80, diff_qty: 0, amount_intacs: 8000000, amount_invoice: 8000000, diff_amount: 0, issue_type: 'MATCH', status: 'RESOLVED', notes: 'Cocok 100%.' }
+      ] : [],
+      master_parts: IS_PREVIEW ? [
+        { id: 'mp-1', part_code: 'PT-001', part_no: '21710W070P', part_name: 'BRACKET ASSY', price: 150000 },
+        { id: 'mp-2', part_code: 'PT-002', part_no: '27125B000P', part_name: 'COVER COMP', price: 150000 },
+        { id: 'mp-3', part_code: 'PT-003', part_no: '31120X110P', part_name: 'RETAINER PLATE', price: 100000 }
+      ] : []
     };
-    box.querySelectorAll('[data-open]').forEach(b=>b.onclick=async()=>{
-      say('Membuka...');
-      const {data,error}=await sb.from('rekon_runs').select('label,file_customer,file_intac,data').eq('id',b.dataset.open).single();
-      if(error)return say('Gagal membuka: '+error.message);
-      DC=data.data.c;DI=data.data.i;srcNote={c:data.file_customer||'',i:data.file_intac||''};
-      $('#infoC').textContent=(srcNote.c||'Tersimpan')+' · '+fmt(DC.length)+' baris';$('#infoI').textContent=(srcNote.i||'Tersimpan')+' · '+fmt(DI.length)+' baris';
-      shown=100;recompute();say('Dibuka: '+(data.label||''));window.scrollTo({top:0,behavior:'smooth'});
-    });
-    box.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{
-      if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Klik lagi untuk hapus';return}
-      const {error}=await sb.from('rekon_runs').delete().eq('id',b.dataset.del);
-      if(error)say('Gagal hapus: '+error.message);else loadRuns();
-    });
-  }
-  sb.auth.onAuthStateChange((_e,sess)=>{user=sess?.user||null;msg='';if(user)loadRuns();else draw()});
-  sb.auth.getSession().then(({data})=>{user=data.session?.user||null;if(user)loadRuns();else draw()});
-  window.addEventListener('rekon:updated',draw);
-}
-})();
-</script>
 
+    // =========================================================================
+    // 4. UTILITIES (Toast, Formatters, Date Cleaner)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-rose-600 text-white',
+        warning: 'bg-amber-500 text-white',
+        info: 'bg-slate-900 text-white'
+      };
+      el.className = `toast-anim pointer-events-auto px-4 py-3 rounded-2xl shadow-xl text-xs font-semibold flex items-center justify-between gap-3 ${colors[type] || colors.info}`;
+      el.innerHTML = `<span>${message}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s ease';
+        setTimeout(() => el.remove(), 260);
+      }, 3200);
+    }
+
+    function fmtNum(val) {
+      const n = Number(val) || 0;
+      return n.toLocaleString('id-ID');
+    }
+
+    // Membersihkan tanda kutip tunggal dan mengubah tanggal ke MM/DD/YYYY
+    function cleanAndFormatDate(raw) {
+      if (!raw) return '';
+      if (typeof raw === 'number') {
+        // Excel serial date
+        const date = new Date(Math.round((raw - 25569) * 86400 * 1000));
+        const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
+        const dd = String(date.getUTCDate()).padStart(2, '0');
+        const yyyy = date.getUTCFullYear();
+        return `${mm}/${dd}/${yyyy}`;
+      }
+      const s = String(raw).replace(/^'+/, '').trim();
+      if (/^\d{8}$/.test(s)) {
+        // YYYYMMDD -> MM/DD/YYYY
+        const yyyy = s.slice(0, 4);
+        const mm = s.slice(4, 6);
+        const dd = s.slice(6, 8);
+        return `${mm}/${dd}/${yyyy}`;
+      }
+      const d = new Date(s);
+      if (!isNaN(d.getTime())) {
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        const yyyy = d.getFullYear();
+        return `${mm}/${dd}/${yyyy}`;
+      }
+      return s;
+    }
+
+    function issueBadge(issue) {
+      const map = {
+        MATCH: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        SELISIH_GR: 'bg-amber-50 text-amber-700 border-amber-200',
+        SELISIH_PO_INTACS: 'bg-sky-50 text-sky-700 border-sky-200',
+        SELISIH_PO_INVOICE: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+      };
+      return `<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${map[issue] || 'bg-slate-100 text-slate-600'}">${issue}</span>`;
+    }
+
+    function statusBadge(status) {
+      const map = {
+        OPEN: 'bg-rose-50 text-rose-700 border-rose-200',
+        IN_PROGRESS: 'bg-amber-50 text-amber-700 border-amber-200',
+        RESOLVED: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+      };
+      return `<span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${map[status] || 'bg-slate-100 text-slate-600'}">${status}</span>`;
+    }
+
+    // =========================================================================
+    // 5. NAVIGATION & UI SWITCHING
+    // =========================================================================
+    function switchPage(page) {
+      const pages = ['dashboard', 'recon', 'upload', 'report', 'parts', 'users'];
+      if (page === 'users' && currentUser?.role !== 'admin') {
+        showToast('Akses ditolak: hanya Admin yang dapat membuka Manajemen User.', 'warning');
+        return;
+      }
+      pages.forEach((p) => {
+        document.getElementById(`page-${p}`).classList.toggle('is-hidden', p !== page);
+      });
+
+      document.querySelectorAll('.nav-item').forEach((btn) => {
+        const active = btn.dataset.page === page;
+        btn.className = `nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left ${active ? 'bg-slate-900 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}`;
+      });
+
+      document.querySelectorAll('.mob-nav-item').forEach((btn) => {
+        const active = btn.dataset.page === page;
+        btn.className = `mob-nav-item flex flex-col items-center gap-0.5 px-2.5 py-1.5 rounded-xl text-[10px] font-semibold ${active ? 'text-sky-600 bg-sky-50' : 'text-slate-500'}`;
+      });
+
+      if (page === 'dashboard') renderDashboard();
+      if (page === 'recon') renderReconTable();
+      if (page === 'upload') renderUploadCounts();
+      if (page === 'report') renderReportTable();
+      if (page === 'parts') renderPartsTable();
+      if (page === 'users') renderUsersTable();
+    }
+
+    function applyUserUI() {
+      const isAdmin = currentUser?.role === 'admin';
+      const initials = (currentUser?.name || 'U').slice(0, 2).toUpperCase();
+      document.getElementById('user-avatar').textContent = initials;
+      document.getElementById('user-display-name').textContent = currentUser?.name || 'User';
+      document.getElementById('user-display-role').textContent = isAdmin ? 'ADMIN' : 'OPERATOR';
+      document.getElementById('mobile-user-label').textContent = `${currentUser?.name || 'User'} (${isAdmin ? 'Admin' : 'Operator'})`;
+
+      document.getElementById('nav-users-desktop').classList.toggle('is-hidden', !isAdmin);
+      document.getElementById('nav-users-mobile').classList.toggle('is-hidden', !isAdmin);
+    }
+
+    // =========================================================================
+    // 6. DATA LOADING (SUPABASE OR PREVIEW)
+    // =========================================================================
+    async function loadAllData() {
+      try {
+        if (IS_PREVIEW) {
+          renderDashboard();
+          renderReconTable();
+          renderUploadCounts();
+          renderReportTable();
+          renderPartsTable();
+          renderUsersTable();
+          return;
+        }
+        const [intRes, invRes, recRes, usrRes, mpRes] = await Promise.all([
+          supabase.from('intacs_records').select('*').order('created_at', { ascending: false }),
+          supabase.from('invoice_records').select('*').order('created_at', { ascending: false }),
+          supabase.from('recon_results').select('*').order('updated_at', { ascending: false }),
+          supabase.from('app_users').select('id, username, full_name, role, is_active, created_at').order('created_at', { ascending: false }),
+          supabase.from('master_parts').select('*').order('part_code', { ascending: true })
+        ]);
+
+        if (intRes.error) throw intRes.error;
+        if (invRes.error) throw invRes.error;
+        if (recRes.error) throw recRes.error;
+        if (usrRes.error) throw usrRes.error;
+        if (mpRes.error) throw mpRes.error;
+
+        store.intacs_records = intRes.data || [];
+        store.invoice_records = invRes.data || [];
+        store.recon_results = recRes.data || [];
+        store.app_users = usrRes.data || [];
+        store.master_parts = mpRes.data || [];
+
+        renderDashboard();
+        renderReconTable();
+        renderUploadCounts();
+        renderReportTable();
+        renderPartsTable();
+        renderUsersTable();
+      } catch (err) {
+        showToast('Gagal memuat data: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 7. RENDER FUNCTIONS
+    // =========================================================================
+    function renderDashboard() {
+      const rows = store.recon_results;
+      const total = rows.length;
+      const match = rows.filter((r) => r.issue_type === 'MATCH').length;
+      const selisihGr = rows.filter((r) => r.issue_type === 'SELISIH_GR').length;
+      const poIntacs = rows.filter((r) => r.issue_type === 'SELISIH_PO_INTACS').length;
+      const poInvoice = rows.filter((r) => r.issue_type === 'SELISIH_PO_INVOICE').length;
+      const totalDiffAmt = rows.reduce((sum, r) => sum + Math.abs(Number(r.diff_amount) || 0), 0);
+
+      document.getElementById('kpi-total').textContent = fmtNum(total);
+      document.getElementById('kpi-match').textContent = fmtNum(match);
+      document.getElementById('kpi-selisih-gr').textContent = fmtNum(selisihGr);
+      document.getElementById('kpi-po-intacs').textContent = fmtNum(poIntacs);
+      document.getElementById('kpi-po-invoice').textContent = fmtNum(poInvoice);
+      document.getElementById('kpi-diff-amount').textContent = fmtNum(totalDiffAmt);
+
+      const openCount = rows.filter((r) => r.status === 'OPEN').length;
+      const progCount = rows.filter((r) => r.status === 'IN_PROGRESS').length;
+      const resCount = rows.filter((r) => r.status === 'RESOLVED').length;
+      const pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+
+      document.getElementById('status-open-text').textContent = `${openCount} (${pct(openCount)}%)`;
+      document.getElementById('status-open-bar').style.width = `${pct(openCount)}%`;
+      document.getElementById('status-progress-text').textContent = `${progCount} (${pct(progCount)}%)`;
+      document.getElementById('status-progress-bar').style.width = `${pct(progCount)}%`;
+      document.getElementById('status-resolved-text').textContent = `${resCount} (${pct(resCount)}%)`;
+      document.getElementById('status-resolved-bar').style.width = `${pct(resCount)}%`;
+    }
+
+    function renderReconTable() {
+      const tbody = document.getElementById('recon-tbody');
+      const q = (document.getElementById('recon-search').value || '').toLowerCase();
+      const issueFilter = document.getElementById('recon-filter-issue').value;
+      const statusFilter = document.getElementById('recon-filter-status').value;
+
+      const filtered = store.recon_results.filter((r) => {
+        const matchQ = !q || [r.po_no, r.part_no, r.part_name, r.do_no, r.gr_no].some((v) => String(v || '').toLowerCase().includes(q));
+        const matchIssue = issueFilter === 'ALL' || r.issue_type === issueFilter;
+        const matchStatus = statusFilter === 'ALL' || r.status === statusFilter;
+        return matchQ && matchIssue && matchStatus;
+      });
+
+      if (!filtered.length) {
+        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-10 text-center text-slate-400">Belum ada data rekonsiliasi yang sesuai filter.</td></tr>`;
+        return;
+      }
+
+      // Group filtered records by PO No
+      const groupsMap = new Map();
+      filtered.forEach((r) => {
+        const po = String(r.po_no || '-').trim();
+        if (!groupsMap.has(po)) {
+          groupsMap.set(po, {
+            po_no: po,
+            items: [],
+            qty_intacs: 0,
+            qty_invoice: 0,
+            diff_qty: 0,
+            amount_intacs: 0,
+            amount_invoice: 0,
+            diff_amount: 0
+          });
+        }
+        const g = groupsMap.get(po);
+        g.items.push(r);
+        g.qty_intacs += Number(r.qty_intacs) || 0;
+        g.qty_invoice += Number(r.qty_invoice) || 0;
+        g.diff_qty += Number(r.diff_qty) || 0;
+        g.amount_intacs += Number(r.amount_intacs) || 0;
+        g.amount_invoice += Number(r.amount_invoice) || 0;
+        g.diff_amount += Number(r.diff_amount) || 0;
+      });
+
+      const htmlParts = [];
+      groupsMap.forEach((g) => {
+        const isExpanded = expandedPOs.has(g.po_no);
+
+        // Dominant PO status
+        let poIssue = 'MATCH';
+        if (g.items.some((x) => x.issue_type === 'SELISIH_GR')) poIssue = 'SELISIH_GR';
+        else if (g.items.some((x) => x.issue_type === 'SELISIH_PO_INTACS')) poIssue = 'SELISIH_PO_INTACS';
+        else if (g.items.some((x) => x.issue_type === 'SELISIH_PO_INVOICE')) poIssue = 'SELISIH_PO_INVOICE';
+
+        // Parent Row (PO Summary)
+        htmlParts.push(`
+          <tr class="bg-white hover:bg-slate-50/90 transition font-medium">
+            <td class="px-3 py-3 text-center">
+              <button type="button" data-po-toggle="${g.po_no}"
+                class="btn-toggle-po w-7 h-7 rounded-lg border font-extrabold text-sm inline-flex items-center justify-center transition ${isExpanded ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'}">
+                ${isExpanded ? '−' : '+'}
+              </button>
+            </td>
+            <td class="px-4 py-3 font-bold text-slate-900">${g.po_no}</td>
+            <td class="px-4 py-3 text-center">
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[10px]">${g.items.length} part</span>
+            </td>
+            <td class="px-4 py-3 text-right">${fmtNum(g.qty_intacs)}</td>
+            <td class="px-4 py-3 text-right">${fmtNum(g.qty_invoice)}</td>
+            <td class="px-4 py-3 text-right font-bold ${g.diff_qty !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtNum(g.diff_qty)}</td>
+            <td class="px-4 py-3 text-right">${fmtNum(g.amount_intacs)}</td>
+            <td class="px-4 py-3 text-right">${fmtNum(g.amount_invoice)}</td>
+            <td class="px-4 py-3 text-right font-bold ${g.diff_amount !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtNum(g.diff_amount)}</td>
+            <td class="px-4 py-3">${issueBadge(poIssue)}</td>
+          </tr>
+        `);
+
+        // Child Row (Nested Table with Part Details)
+        if (isExpanded) {
+          const nestedRows = g.items.map((r) => `
+            <tr class="hover:bg-white/90 transition border-b border-slate-200/70 last:border-b-0">
+              <td class="px-3 py-2.5">
+                <div class="font-bold text-slate-900">${r.part_no || '-'}</div>
+                <div class="text-[11px] text-slate-500">${r.part_name || '-'}</div>
+              </td>
+              <td class="px-3 py-2.5 text-slate-600">
+                <div>DO: ${r.do_no || '-'}</div>
+                <div>GR: ${r.gr_no || '-'}</div>
+              </td>
+              <td class="px-3 py-2.5 text-right">${fmtNum(r.qty_intacs)}</td>
+              <td class="px-3 py-2.5 text-right">${fmtNum(r.qty_invoice)}</td>
+              <td class="px-3 py-2.5 text-right font-bold ${Number(r.diff_qty) !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtNum(r.diff_qty)}</td>
+              <td class="px-3 py-2.5 text-right">${fmtNum(r.amount_intacs)}</td>
+              <td class="px-3 py-2.5 text-right">${fmtNum(r.amount_invoice)}</td>
+              <td class="px-3 py-2.5 text-right font-bold ${Number(r.diff_amount) !== 0 ? 'text-rose-600' : 'text-emerald-600'}">${fmtNum(r.diff_amount)}</td>
+              <td class="px-3 py-2.5">${issueBadge(r.issue_type)}</td>
+              <td class="px-3 py-2.5">
+                <div>${statusBadge(r.status)}</div>
+                ${r.notes ? `<div class="text-[10px] text-slate-500 mt-1 max-w-[160px] truncate" title="${r.notes}">${r.notes}</div>` : ''}
+              </td>
+              <td class="px-3 py-2.5 text-center">
+                <button type="button" data-edit-id="${r.id}" class="btn-edit-recon px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[10px] transition">
+                  Edit
+                </button>
+              </td>
+            </tr>
+          `).join('');
+
+          htmlParts.push(`
+            <tr class="bg-slate-50/90">
+              <td colspan="10" class="px-4 py-3">
+                <div class="rounded-2xl border border-slate-200/90 bg-white/80 backdrop-blur-sm overflow-x-auto custom-scroll shadow-inner">
+                  <table class="w-full text-left border-collapse min-w-[820px] text-[11px]">
+                    <thead>
+                      <tr class="bg-slate-100/80 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        <th class="px-3 py-2.5">Part No / Nama</th>
+                        <th class="px-3 py-2.5">DO / GR</th>
+                        <th class="px-3 py-2.5 text-right">Qty Intacs</th>
+                        <th class="px-3 py-2.5 text-right">Qty Inv</th>
+                        <th class="px-3 py-2.5 text-right">Diff Qty</th>
+                        <th class="px-3 py-2.5 text-right">Amt Intacs</th>
+                        <th class="px-3 py-2.5 text-right">Amt Inv</th>
+                        <th class="px-3 py-2.5 text-right">Diff Amt</th>
+                        <th class="px-3 py-2.5">Issue Type</th>
+                        <th class="px-3 py-2.5">Status & Notes</th>
+                        <th class="px-3 py-2.5 text-center">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>${nestedRows}</tbody>
+                  </table>
+                </div>
+              </td>
+            </tr>
+          `);
+        }
+      });
+
+      tbody.innerHTML = htmlParts.join('');
+
+      document.querySelectorAll('.btn-toggle-po').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const po = btn.dataset.poToggle;
+          if (expandedPOs.has(po)) expandedPOs.delete(po);
+          else expandedPOs.add(po);
+          renderReconTable();
+        });
+      });
+
+      document.querySelectorAll('.btn-edit-recon').forEach((btn) => {
+        btn.addEventListener('click', () => openReconModal(btn.dataset.editId));
+      });
+    }
+
+    function renderUploadCounts() {
+      document.getElementById('count-intacs').textContent = `Tersimpan: ${fmtNum(store.intacs_records.length)} baris`;
+      document.getElementById('count-invoice').textContent = `Tersimpan: ${fmtNum(store.invoice_records.length)} baris`;
+    }
+
+    function renderReportTable() {
+      const tbody = document.getElementById('report-tbody');
+      const items = store.recon_results.filter((r) => r.issue_type !== 'MATCH');
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="7" class="px-4 py-10 text-center text-emerald-600 font-semibold">Tidak ada item selisih. Semua data MATCH!</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = items.map((r) => `
+        <tr class="hover:bg-slate-50/80">
+          <td class="px-4 py-3 font-bold text-slate-900">${r.po_no || '-'}</td>
+          <td class="px-4 py-3">
+            <div class="font-semibold text-slate-800">${r.part_no || '-'}</div>
+            <div class="text-[11px] text-slate-500">${r.part_name || ''}</div>
+          </td>
+          <td class="px-4 py-3 text-right font-bold text-rose-600">${fmtNum(r.diff_qty)}</td>
+          <td class="px-4 py-3 text-right font-bold text-rose-600">${fmtNum(r.diff_amount)}</td>
+          <td class="px-4 py-3">${issueBadge(r.issue_type)}</td>
+          <td class="px-4 py-3">${statusBadge(r.status)}</td>
+          <td class="px-4 py-3 text-slate-600 max-w-xs truncate">${r.notes || '-'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderUsersTable() {
+      const tbody = document.getElementById('users-tbody');
+      if (!store.app_users.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada akun operator.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = store.app_users.map((u) => `
+        <tr class="hover:bg-slate-50/80">
+          <td class="px-4 py-3 font-bold text-slate-900">${u.username}</td>
+          <td class="px-4 py-3 text-slate-700">${u.full_name}</td>
+          <td class="px-4 py-3 uppercase text-[10px] font-bold text-slate-500">${u.role}</td>
+          <td class="px-4 py-3">
+            <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${u.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
+              ${u.is_active ? 'AKTIF' : 'NONAKTIF'}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-center space-x-1.5">
+            <button type="button" data-toggle-user="${u.id}" data-active="${u.is_active}" class="btn-toggle-user px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-semibold text-[11px]">
+              ${u.is_active ? 'Nonaktifkan' : 'Aktifkan'}
+            </button>
+            <button type="button" data-del-user="${u.id}" class="btn-del-user px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px]">
+              Hapus
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.btn-toggle-user').forEach((b) => {
+        b.addEventListener('click', () => toggleUserStatus(b.dataset.toggleUser, b.dataset.active === 'true'));
+      });
+      document.querySelectorAll('.btn-del-user').forEach((b) => {
+        b.addEventListener('click', () => deleteUser(b.dataset.delUser));
+      });
+    }
+
+    function renderPartsTable() {
+      const tbody = document.getElementById('parts-tbody');
+      if (!tbody) return;
+      const q = (document.getElementById('part-search')?.value || '').toLowerCase();
+      const items = store.master_parts.filter((p) =>
+        !q || [p.part_code, p.part_no, p.part_name].some((v) => String(v || '').toLowerCase().includes(q))
+      );
+      if (!items.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada data Master Part.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = items.map((p) => `
+        <tr class="hover:bg-slate-50/80">
+          <td class="px-4 py-3 font-bold text-slate-700">${p.part_code}</td>
+          <td class="px-4 py-3 font-bold text-slate-900">${p.part_no}</td>
+          <td class="px-4 py-3 text-slate-700">${p.part_name}</td>
+          <td class="px-4 py-3 text-right font-semibold text-slate-900">${fmtNum(p.price)}</td>
+          <td class="px-4 py-3 text-center space-x-1.5">
+            <button type="button" data-edit-part="${p.id}" class="btn-edit-part px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px]">Edit</button>
+            <button type="button" data-del-part="${p.id}" class="btn-del-part px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 font-semibold text-[11px]">Hapus</button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.querySelectorAll('.btn-edit-part').forEach((b) => {
+        b.addEventListener('click', () => openPartModal(b.dataset.editPart));
+      });
+      document.querySelectorAll('.btn-del-part').forEach((b) => {
+        b.addEventListener('click', () => deletePart(b.dataset.delPart));
+      });
+    }
+
+    function openPartModal(id = '') {
+      const modal = document.getElementById('modal-part');
+      const title = document.getElementById('modal-part-title');
+      document.getElementById('part-edit-id').value = id;
+      if (id) {
+        const p = store.master_parts.find((x) => x.id === id);
+        if (!p) return;
+        title.textContent = 'Edit Master Part';
+        document.getElementById('part-code-input').value = p.part_code || '';
+        document.getElementById('part-no-input').value = p.part_no || '';
+        document.getElementById('part-name-input').value = p.part_name || '';
+        document.getElementById('part-price-input').value = p.price || 0;
+      } else {
+        title.textContent = 'Tambah Master Part';
+        document.getElementById('form-save-part').reset();
+      }
+      modal.classList.remove('is-hidden');
+    }
+
+    async function handleSavePart(e) {
+      e.preventDefault();
+      try {
+        const id = document.getElementById('part-edit-id').value;
+        const payload = {
+          part_code: document.getElementById('part-code-input').value.trim(),
+          part_no: document.getElementById('part-no-input').value.trim(),
+          part_name: document.getElementById('part-name-input').value.trim(),
+          price: Number(document.getElementById('part-price-input').value) || 0,
+          updated_at: new Date().toISOString()
+        };
+        if (IS_PREVIEW) {
+          if (id) {
+            const idx = store.master_parts.findIndex((x) => x.id === id);
+            if (idx > -1) store.master_parts[idx] = { ...store.master_parts[idx], ...payload };
+          } else {
+            store.master_parts.push({ id: `mp-${Date.now()}`, ...payload });
+          }
+        } else {
+          if (id) {
+            const { error } = await supabase.from('master_parts').update(payload).eq('id', id);
+            if (error) throw error;
+          } else {
+            const { error } = await supabase.from('master_parts').insert([payload]);
+            if (error) throw error;
+          }
+          await loadAllData();
+        }
+        document.getElementById('modal-part').classList.add('is-hidden');
+        renderPartsTable();
+        showToast('Master Part berhasil disimpan. Jalankan rekonsiliasi untuk sinkronisasi harga.', 'success');
+      } catch (err) {
+        showToast('Gagal menyimpan Master Part: ' + err.message, 'error');
+      }
+    }
+
+    async function deletePart(id) {
+      try {
+        if (IS_PREVIEW) {
+          store.master_parts = store.master_parts.filter((x) => x.id !== id);
+        } else {
+          const { error } = await supabase.from('master_parts').delete().eq('id', id);
+          if (error) throw error;
+          await loadAllData();
+        }
+        renderPartsTable();
+        showToast('Master Part dihapus.', 'info');
+      } catch (err) {
+        showToast('Gagal menghapus Master Part: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 8. AUTOMATIC RECONCILIATION ENGINE
+    // =========================================================================
+    async function runAutoReconciliation() {
+      try {
+        const masterMap = new Map();
+        store.master_parts.forEach((p) => {
+          masterMap.set(String(p.part_no || '').trim(), p);
+        });
+
+        const intMap = new Map();
+        const invMap = new Map();
+
+        store.intacs_records.forEach((r) => {
+          const key = `${String(r.po_no || '').trim()}||${String(r.part_no || '').trim()}`;
+          if (!intMap.has(key)) {
+            intMap.set(key, { po_no: r.po_no, part_no: r.part_no, part_name: r.part_name, do_no: r.do_no, qty: 0, amount: 0 });
+          }
+          const item = intMap.get(key);
+          item.qty += Number(r.qty) || 0;
+          item.amount += Number(r.amount) || 0;
+        });
+
+        store.invoice_records.forEach((r) => {
+          const key = `${String(r.po_no || '').trim()}||${String(r.material_no || '').trim()}`;
+          if (!invMap.has(key)) {
+            invMap.set(key, { po_no: r.po_no, part_no: r.material_no, part_name: r.material_name, gr_no: r.gr_no, qty: 0, amount: 0 });
+          }
+          const item = invMap.get(key);
+          item.qty += Number(r.qty) || 0;
+          item.amount += Number(r.amount) || 0;
+        });
+
+        const allKeys = new Set([...intMap.keys(), ...invMap.keys()]);
+        const results = [];
+
+        allKeys.forEach((key) => {
+          const a = intMap.get(key);
+          const b = invMap.get(key);
+          const partNo = a?.part_no || b?.part_no || '';
+          const master = masterMap.get(String(partNo).trim());
+          const qtyInt = a ? a.qty : 0;
+          const qtyInv = b ? b.qty : 0;
+          const amtInt = master ? qtyInt * Number(master.price || 0) : (a ? a.amount : 0);
+          const amtInv = master ? qtyInv * Number(master.price || 0) : (b ? b.amount : 0);
+          const diffQty = qtyInt - qtyInv;
+          const diffAmt = amtInt - amtInv;
+
+          let issueType = 'MATCH';
+          if (a && !b) issueType = 'SELISIH_PO_INTACS';
+          else if (!a && b) issueType = 'SELISIH_PO_INVOICE';
+          else if (diffQty !== 0 || Math.abs(diffAmt) > 1) issueType = 'SELISIH_GR';
+
+          results.push({
+            po_no: a?.po_no || b?.po_no || '',
+            part_no: partNo,
+            part_name: master?.part_name || a?.part_name || b?.part_name || '',
+            do_no: a?.do_no || '',
+            gr_no: b?.gr_no || '',
+            qty_intacs: qtyInt,
+            qty_invoice: qtyInv,
+            diff_qty: diffQty,
+            amount_intacs: amtInt,
+            amount_invoice: amtInv,
+            diff_amount: diffAmt,
+            issue_type: issueType,
+            status: issueType === 'MATCH' ? 'RESOLVED' : 'OPEN',
+            notes: '',
+            updated_by: currentUser?.name || 'System'
+          });
+        });
+
+        if (IS_PREVIEW) {
+          store.recon_results = results.map((r, i) => ({ ...r, id: `rec-${Date.now()}-${i}` }));
+        } else {
+          if (!results.length) {
+            showToast('Tidak ada data INTACS/Invoice untuk direkonsiliasi.', 'warning');
+            return;
+          }
+          const { error } = await supabase.from('recon_results').upsert(results, { onConflict: 'po_no,part_no' });
+          if (error) throw error;
+          await loadAllData();
+        }
+
+        renderDashboard();
+        renderReconTable();
+        renderReportTable();
+        showToast(`Rekonsiliasi selesai: ${results.length} baris diproses.`, 'success');
+      } catch (err) {
+        showToast('Gagal menjalankan rekonsiliasi: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 9. EXCEL UPLOAD HANDLERS (SheetJS)
+    // =========================================================================
+    function appendLog(msg) {
+      const box = document.getElementById('upload-log-box');
+      box.classList.remove('is-hidden');
+      box.textContent += `[${new Date().toLocaleTimeString()}] ${msg}\n`;
+      box.scrollTop = box.scrollHeight;
+    }
+
+    async function readExcelFile(file) {
+      const buf = await file.arrayBuffer();
+      const wb = XLSX.read(buf, { type: 'array' });
+      const sheet = wb.Sheets[wb.SheetNames[0]];
+      return XLSX.utils.sheet_to_json(sheet, { defval: '' });
+    }
+
+    async function handleUploadIntacs() {
+      try {
+        const input = document.getElementById('file-intacs');
+        if (!input.files.length) return showToast('Pilih file Sales Intac.xlsx terlebih dahulu.', 'warning');
+        const rows = await readExcelFile(input.files[0]);
+        if (!rows.length) return showToast('File Excel kosong.', 'warning');
+
+        const mapped = rows.map((r) => ({
+          do_no: String(r['DONo'] || r['DO No'] || '').trim(),
+          do_date: cleanAndFormatDate(r['DODate'] || r['DO Date']),
+          po_no: String(r['PO No'] || r['PO No.'] || '').trim(),
+          dn_no: String(r['DN No'] || '').trim(),
+          currency: String(r['Currency'] || 'IDR').trim(),
+          inv_id: String(r['Inv ID'] || '').trim(),
+          part_name: String(r['Part Name'] || '').trim(),
+          part_no: String(r['Part No'] || '').trim(),
+          qty: Number(r['Qty']) || 0,
+          unit: String(r['Unit'] || '').trim(),
+          amount: Number(r['Amount']) || 0
+        })).filter((r) => r.po_no && r.part_no);
+
+        if (IS_PREVIEW) {
+          mapped.forEach((m, i) => store.intacs_records.push({ ...m, id: `int-up-${Date.now()}-${i}` }));
+        } else {
+          const { error } = await supabase.from('intacs_records').upsert(mapped, { onConflict: 'do_no,po_no,part_no' });
+          if (error) throw error;
+          await loadAllData();
+        }
+
+        renderUploadCounts();
+        appendLog(`INTACS berhasil diimport: ${mapped.length} baris.`);
+        showToast(`Import INTACS sukses (${mapped.length} baris).`, 'success');
+      } catch (err) {
+        showToast('Gagal import INTACS: ' + err.message, 'error');
+        appendLog('ERROR INTACS: ' + err.message);
+      }
+    }
+
+    async function handleUploadInvoice() {
+      try {
+        const input = document.getElementById('file-invoice');
+        if (!input.files.length) return showToast('Pilih file InvoicingData.xlsx terlebih dahulu.', 'warning');
+        const rows = await readExcelFile(input.files[0]);
+        if (!rows.length) return showToast('File Excel kosong.', 'warning');
+
+        const mapped = rows.map((r) => ({
+          plant_code: String(r['Plant Code'] || '').trim(),
+          po_no: String(r['PO No.'] || r['PO No'] || '').trim(),
+          gr_no: String(r['GR No.'] || r['GR No'] || '').trim(),
+          gr_line: String(r['GR Line'] || '').trim(),
+          gr_date: cleanAndFormatDate(r['GR Date']),
+          delivery_note: String(r['Delivery Note'] || '').trim(),
+          material_no: String(r['Material No'] || r['Part No'] || '').trim(),
+          material_name: String(r['Material Name'] || r['Part Name'] || '').trim(),
+          qty: Number(r['Qty']) || 0,
+          unit: String(r['Unit'] || '').trim(),
+          currency: String(r['Currency'] || 'IDR').trim(),
+          price: Number(r['Price']) || 0,
+          amount: Number(r['Amount']) || 0,
+          vat_percent: Number(r['VAT %']) || 0,
+          vat: Number(r['VAT']) || 0,
+          transaction_type: String(r['Transaction Type'] || '').trim(),
+          status_gr: String(r['Status GR'] || '').trim()
+        })).filter((r) => r.po_no && r.material_no);
+
+        if (IS_PREVIEW) {
+          mapped.forEach((m, i) => store.invoice_records.push({ ...m, id: `inv-up-${Date.now()}-${i}` }));
+        } else {
+          const { error } = await supabase.from('invoice_records').upsert(mapped, { onConflict: 'gr_no,gr_line,po_no,material_no' });
+          if (error) throw error;
+          await loadAllData();
+        }
+
+        renderUploadCounts();
+        appendLog(`INVOICE GR berhasil diimport: ${mapped.length} baris.`);
+        showToast(`Import Invoice GR sukses (${mapped.length} baris).`, 'success');
+      } catch (err) {
+        showToast('Gagal import Invoice GR: ' + err.message, 'error');
+        appendLog('ERROR INVOICE: ' + err.message);
+      }
+    }
+
+    // =========================================================================
+    // 10. MODAL RECON EDIT & EXPORT CSV
+    // =========================================================================
+    function openReconModal(id) {
+      const item = store.recon_results.find((r) => r.id === id);
+      if (!item) return;
+      document.getElementById('edit-recon-id').value = item.id;
+      document.getElementById('edit-recon-status').value = item.status || 'OPEN';
+      document.getElementById('edit-recon-notes').value = item.notes || '';
+      document.getElementById('modal-recon-summary').innerHTML = `
+        <div class="flex justify-between"><span class="text-slate-500">PO / Part:</span><span class="font-bold text-slate-900">${item.po_no} • ${item.part_no}</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Qty Intacs vs Inv:</span><span class="font-semibold">${fmtNum(item.qty_intacs)} vs ${fmtNum(item.qty_invoice)} (Diff: ${fmtNum(item.diff_qty)})</span></div>
+        <div class="flex justify-between"><span class="text-slate-500">Amount Intacs vs Inv:</span><span class="font-semibold">${fmtNum(item.amount_intacs)} vs ${fmtNum(item.amount_invoice)} (Diff: ${fmtNum(item.diff_amount)})</span></div>
+        <div class="flex justify-between items-center pt-1"><span class="text-slate-500">Issue Type:</span>${issueBadge(item.issue_type)}</div>
+      `;
+      document.getElementById('modal-recon').classList.remove('is-hidden');
+    }
+
+    function closeReconModal() {
+      document.getElementById('modal-recon').classList.add('is-hidden');
+    }
+
+    async function saveReconEdit(e) {
+      e.preventDefault();
+      try {
+        const id = document.getElementById('edit-recon-id').value;
+        const status = document.getElementById('edit-recon-status').value;
+        const notes = document.getElementById('edit-recon-notes').value.trim();
+
+        if (IS_PREVIEW) {
+          const idx = store.recon_results.findIndex((r) => r.id === id);
+          if (idx > -1) {
+            store.recon_results[idx] = { ...store.recon_results[idx], status, notes, updated_by: currentUser?.name || 'User' };
+          }
+        } else {
+          const { error } = await supabase.from('recon_results').update({ status, notes, updated_by: currentUser?.name || 'User', updated_at: new Date().toISOString() }).eq('id', id);
+          if (error) throw error;
+          await loadAllData();
+        }
+
+        closeReconModal();
+        renderDashboard();
+        renderReconTable();
+        renderReportTable();
+        showToast('Perubahan tindak lanjut berhasil disimpan.', 'success');
+      } catch (err) {
+        showToast('Gagal menyimpan perubahan: ' + err.message, 'error');
+      }
+    }
+
+    function exportDiscrepancyCSV() {
+      try {
+        const items = store.recon_results.filter((r) => r.issue_type !== 'MATCH');
+        if (!items.length) return showToast('Tidak ada data selisih untuk diexport.', 'warning');
+        const headers = ['PO No', 'Part No', 'Part Name', 'DO No', 'GR No', 'Qty Intacs', 'Qty Invoice', 'Diff Qty', 'Amount Intacs', 'Amount Invoice', 'Diff Amount', 'Issue Type', 'Status', 'Notes'];
+        const csvRows = [headers.join(',')];
+        items.forEach((r) => {
+          const vals = [r.po_no, r.part_no, r.part_name, r.do_no, r.gr_no, r.qty_intacs, r.qty_invoice, r.diff_qty, r.amount_intacs, r.amount_invoice, r.diff_amount, r.issue_type, r.status, r.notes]
+            .map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`);
+          csvRows.push(vals.join(','));
+        });
+        const blob = new Blob([csvRows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Recon_MMKI_Selisih_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('File CSV berhasil diunduh.', 'success');
+      } catch (err) {
+        showToast('Gagal export CSV: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 11. USER MANAGEMENT (ADMIN ONLY)
+    // =========================================================================
+    async function handleAddUser(e) {
+      e.preventDefault();
+      try {
+        const username = document.getElementById('new-user-username').value.trim();
+        const full_name = document.getElementById('new-user-fullname').value.trim();
+        const password = document.getElementById('new-user-password').value;
+
+        if (IS_PREVIEW) {
+          store.app_users.push({ id: `u-${Date.now()}`, username, full_name, password, role: 'operator', is_active: true });
+        } else {
+          const { error } = await supabase.from('app_users').insert([{ username, full_name, password, role: 'operator', is_active: true }]);
+          if (error) throw error;
+          await loadAllData();
+        }
+        document.getElementById('modal-user').classList.add('is-hidden');
+        document.getElementById('form-add-user').reset();
+        renderUsersTable();
+        showToast('Akun operator berhasil ditambahkan.', 'success');
+      } catch (err) {
+        showToast('Gagal menambah user: ' + err.message, 'error');
+      }
+    }
+
+    async function toggleUserStatus(id, currentActive) {
+      try {
+        if (IS_PREVIEW) {
+          const u = store.app_users.find((x) => x.id === id);
+          if (u) u.is_active = !currentActive;
+        } else {
+          const { error } = await supabase.from('app_users').update({ is_active: !currentActive }).eq('id', id);
+          if (error) throw error;
+          await loadAllData();
+        }
+        renderUsersTable();
+        showToast('Status akun operator diperbarui.', 'success');
+      } catch (err) {
+        showToast('Gagal mengubah status user: ' + err.message, 'error');
+      }
+    }
+
+    async function deleteUser(id) {
+      try {
+        if (IS_PREVIEW) {
+          store.app_users = store.app_users.filter((x) => x.id !== id);
+        } else {
+          const { error } = await supabase.from('app_users').delete().eq('id', id);
+          if (error) throw error;
+          await loadAllData();
+        }
+        renderUsersTable();
+        showToast('Akun operator dihapus.', 'info');
+      } catch (err) {
+        showToast('Gagal menghapus user: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 12. AUTHENTICATION (HYBRID: SUPABASE AUTH + APP_USERS)
+    // =========================================================================
+    function enterApp(user) {
+      currentUser = user;
+      applyUserUI();
+      document.getElementById('login-view').classList.add('is-hidden');
+      document.getElementById('app-view').classList.remove('is-hidden');
+      switchPage('dashboard');
+      loadAllData();
+    }
+
+    async function handleLogout() {
+      try {
+        if (!IS_PREVIEW && supabase && currentUser?.role === 'admin') {
+          await supabase.auth.signOut();
+        }
+        currentUser = null;
+        document.getElementById('app-view').classList.add('is-hidden');
+        document.getElementById('login-view').classList.remove('is-hidden');
+        showToast('Anda telah keluar dari aplikasi.', 'info');
+      } catch (err) {
+        showToast('Gagal logout: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION & EVENT BINDINGS
+    // =========================================================================
+    function init() {
+      // Strictly show/hide preview elements based on IS_PREVIEW
+      document.getElementById('preview-badge').classList.toggle('is-hidden', !IS_PREVIEW);
+      document.getElementById('quick-login-box').classList.toggle('is-hidden', !IS_PREVIEW);
+
+      // Login tabs
+      const tabAdmin = document.getElementById('tab-admin');
+      const tabOp = document.getElementById('tab-operator');
+      const formAdmin = document.getElementById('form-login-admin');
+      const formOp = document.getElementById('form-login-operator');
+
+      tabAdmin.addEventListener('click', () => {
+        tabAdmin.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all bg-white text-slate-900 shadow-sm';
+        tabOp.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700';
+        formAdmin.classList.remove('is-hidden');
+        formOp.classList.add('is-hidden');
+      });
+
+      tabOp.addEventListener('click', () => {
+        tabOp.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all bg-white text-slate-900 shadow-sm';
+        tabAdmin.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700';
+        formOp.classList.remove('is-hidden');
+        formAdmin.classList.add('is-hidden');
+      });
+
+      // Admin Login Submit
+      formAdmin.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const email = document.getElementById('admin-email').value.trim();
+          const password = document.getElementById('admin-password').value;
+          if (IS_PREVIEW) {
+            enterApp({ name: email.split('@')[0] || 'Admin', email, role: 'admin' });
+            showToast('Login Admin (Mode Preview) berhasil.', 'success');
+            return;
+          }
+          if (!supabase) throw new Error('SUPABASE_URL & SUPABASE_ANON_KEY belum dikonfigurasi.');
+          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          enterApp({ name: data.user.email.split('@')[0], email: data.user.email, role: 'admin' });
+          showToast('Login Admin berhasil.', 'success');
+        } catch (err) {
+          showToast('Login Admin gagal: ' + err.message, 'error');
+        }
+      });
+
+      // Operator Login Submit
+      formOp.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        try {
+          const username = document.getElementById('operator-username').value.trim();
+          const password = document.getElementById('operator-password').value;
+          if (IS_PREVIEW) {
+            const found = store.app_users.find((u) => u.username === username && u.password === password && u.is_active);
+            if (!found) throw new Error('Username/Password salah atau akun nonaktif (Preview: operator01 / 123).');
+            enterApp({ name: found.full_name, username: found.username, role: 'operator' });
+            showToast('Login Operator (Mode Preview) berhasil.', 'success');
+            return;
+          }
+          if (!supabase) throw new Error('SUPABASE_URL & SUPABASE_ANON_KEY belum dikonfigurasi.');
+          const { data, error } = await supabase
+            .from('app_users')
+            .select('username, password, full_name, role, is_active')
+            .eq('username', username)
+            .maybeSingle();
+          if (error) throw error;
+          if (!data || data.password !== password) throw new Error('Username atau password tidak sesuai.');
+          if (!data.is_active) throw new Error('Akun operator Anda sedang dinonaktifkan.');
+          enterApp({ name: data.full_name, username: data.username, role: 'operator' });
+          showToast('Login Operator berhasil.', 'success');
+        } catch (err) {
+          showToast('Login Operator gagal: ' + err.message, 'error');
+        }
+      });
+
+      // Quick Login (Preview only)
+      document.getElementById('btn-quick-admin').addEventListener('click', () => {
+        if (!IS_PREVIEW) return;
+        enterApp({ name: 'Admin MMKI', email: 'admin@mmki.co.id', role: 'admin' });
+        showToast('Masuk sebagai Admin (Preview).', 'success');
+      });
+      document.getElementById('btn-quick-operator').addEventListener('click', () => {
+        if (!IS_PREVIEW) return;
+        enterApp({ name: 'Operator MMKI', username: 'operator01', role: 'operator' });
+        showToast('Masuk sebagai Operator (Preview).', 'success');
+      });
+
+      // Navigation clicks
+      document.querySelectorAll('[data-page]').forEach((btn) => {
+        btn.addEventListener('click', () => switchPage(btn.dataset.page));
+      });
+
+      // Logout
+      document.getElementById('btn-logout-desktop').addEventListener('click', handleLogout);
+      document.getElementById('btn-logout-mobile').addEventListener('click', handleLogout);
+
+      // Dashboard & Recon actions
+      document.getElementById('btn-refresh-dashboard').addEventListener('click', loadAllData);
+      document.getElementById('btn-run-recon').addEventListener('click', runAutoReconciliation);
+      document.getElementById('recon-search').addEventListener('input', renderReconTable);
+      document.getElementById('recon-filter-issue').addEventListener('change', renderReconTable);
+      document.getElementById('recon-filter-status').addEventListener('change', renderReconTable);
+      document.getElementById('btn-expand-all').addEventListener('click', () => {
+        store.recon_results.forEach((r) => expandedPOs.add(String(r.po_no || '-').trim()));
+        renderReconTable();
+      });
+      document.getElementById('btn-collapse-all').addEventListener('click', () => {
+        expandedPOs.clear();
+        renderReconTable();
+      });
+
+      // Upload actions
+      document.getElementById('btn-upload-intacs').addEventListener('click', handleUploadIntacs);
+      document.getElementById('btn-upload-invoice').addEventListener('click', handleUploadInvoice);
+
+      // Export CSV
+      document.getElementById('btn-export-csv').addEventListener('click', exportDiscrepancyCSV);
+
+      // Modals
+      document.getElementById('btn-close-recon-modal').addEventListener('click', closeReconModal);
+      document.getElementById('btn-cancel-recon-modal').addEventListener('click', closeReconModal);
+      document.getElementById('form-edit-recon').addEventListener('submit', saveReconEdit);
+
+      document.getElementById('btn-open-add-user').addEventListener('click', () => document.getElementById('modal-user').classList.remove('is-hidden'));
+      document.getElementById('btn-close-user-modal').addEventListener('click', () => document.getElementById('modal-user').classList.add('is-hidden'));
+      document.getElementById('btn-cancel-user-modal').addEventListener('click', () => document.getElementById('modal-user').classList.add('is-hidden'));
+      document.getElementById('form-add-user').addEventListener('submit', handleAddUser);
+
+      // Master Part events
+      document.getElementById('part-search').addEventListener('input', renderPartsTable);
+      document.getElementById('btn-open-add-part').addEventListener('click', () => openPartModal());
+      document.getElementById('btn-close-part-modal').addEventListener('click', () => document.getElementById('modal-part').classList.add('is-hidden'));
+      document.getElementById('btn-cancel-part-modal').addEventListener('click', () => document.getElementById('modal-part').classList.add('is-hidden'));
+      document.getElementById('form-save-part').addEventListener('submit', handleSavePart);
+
+      // Check existing Supabase session if IS_PREVIEW = false
+      if (!IS_PREVIEW && supabase) {
+        supabase.auth.getSession().then(({ data }) => {
+          if (data?.session?.user) {
+            const email = data.session.user.email || 'Admin';
+            enterApp({ name: email.split('@')[0], email, role: 'admin' });
+          }
+        }).catch(() => {});
+      }
+    }
+
+    init();
+  </script>
 </body>
 </html>
