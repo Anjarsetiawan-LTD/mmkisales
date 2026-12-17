@@ -904,7 +904,7 @@
     // =========================================================================
     // 6. DATA LOADING (SUPABASE)
     // =========================================================================
-    async function loadAllData() {
+   async function loadAllData() {
       try {
         if (IS_PREVIEW) {
           renderDashboard();
@@ -928,12 +928,6 @@
         store.recon_results = recData;
         store.app_users = usrData;
         store.master_parts = mpData;
-
-        store.intacs_records = intRes.data || [];
-        store.invoice_records = invRes.data || [];
-        store.recon_results = recRes.data || [];
-        store.app_users = usrRes.data || [];
-        store.master_parts = mpRes.data || [];
 
         renderDashboard();
         renderReconTable();
