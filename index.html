@@ -212,7 +212,7 @@
             </button>
             <button type="button" data-page="report" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-              Laporan & Export
+              Laporan &amp; Export
             </button>
             <button type="button" data-page="parts" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
@@ -260,15 +260,21 @@
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Dashboard Rekonsiliasi</h2>
-              <p class="text-sm text-slate-500">Ringkasan pencocokan Sales Order, PO, dan GR antara Invoice & INTACS.</p>
+              <p class="text-sm text-slate-500">Ringkasan pencocokan Sales Order, PO, dan GR antara Invoice &amp; INTACS. Klik kartu KPI untuk melihat detail.</p>
             </div>
-            <button type="button" id="btn-refresh-dashboard" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition self-start sm:self-auto">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
-              Muat Ulang Data
-            </button>
+            <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+              <button type="button" id="btn-refresh-dashboard" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                Muat Ulang Data
+              </button>
+              <button type="button" id="btn-open-reset-modal" class="is-hidden inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold shadow-sm transition">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                Reset / New Data
+              </button>
+            </div>
           </div>
 
-         <!-- KPI Grid (Clickable) -->
+          <!-- KPI Grid (Clickable) -->
           <div class="grid grid-cols-2 lg:grid-cols-3 gap-4" id="kpi-grid">
             <div role="button" tabindex="0" data-kpi-issue="ALL"
               class="kpi-card glass-card rounded-2xl p-5 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
@@ -525,7 +531,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Manajemen User</h2>
-              <p class="text-sm text-slate-500">Kelola akun Admin & Operator di tabel <code class="bg-slate-100 px-1.5 py-0.5 rounded">app_users</code>.</p>
+              <p class="text-sm text-slate-500">Kelola akun Admin &amp; Operator di tabel <code class="bg-slate-100 px-1.5 py-0.5 rounded">app_users</code>.</p>
             </div>
             <button type="button" id="btn-open-add-user" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow transition">
               + Tambah User
@@ -619,7 +625,7 @@
     <div id="modal-recon" class="is-hidden fixed inset-0 z-[1000008] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="glass-panel w-full max-w-lg rounded-3xl p-6 space-y-4">
         <div class="flex items-center justify-between">
-          <h3 class="text-lg font-bold text-slate-900">Detail & Tindak Lanjut Recon</h3>
+          <h3 class="text-lg font-bold text-slate-900">Detail &amp; Tindak Lanjut Recon</h3>
           <button type="button" id="btn-close-recon-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
         </div>
         <div id="modal-recon-summary" class="bg-slate-50 rounded-2xl p-4 text-xs space-y-1.5 border border-slate-200"></div>
@@ -711,6 +717,31 @@
             <button type="submit" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">Simpan Part</button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- ==================== MODAL: RESET / NEW DATA ==================== -->
+    <div id="modal-reset-data" class="is-hidden fixed inset-0 z-[1000008] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="glass-panel w-full max-w-md rounded-3xl p-6 space-y-4">
+        <div class="flex items-center justify-between">
+          <h3 class="text-lg font-bold text-rose-700">Konfirmasi Reset / New Data</h3>
+          <button type="button" id="btn-close-reset-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        </div>
+        <div class="bg-rose-50/80 border border-rose-200 rounded-2xl p-4 text-xs text-rose-900 space-y-1.5">
+          <p class="font-bold">Tindakan ini akan menghapus seluruh data:</p>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li>Data <strong>INTACS</strong> (<code>intacs_records</code>)</li>
+            <li>Data <strong>Invoice GR</strong> (<code>invoice_records</code>)</li>
+            <li>Hasil <strong>Rekonsiliasi &amp; Status/Catatan</strong> (<code>recon_results</code>)</li>
+          </ul>
+          <p class="text-[11px] text-rose-700 pt-1">Master Part dan Akun User tidak dihapus.</p>
+        </div>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="btn-cancel-reset-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
+          <button type="button" id="btn-confirm-reset-data" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold shadow">
+            Ya, Hapus &amp; Mulai Baru
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -867,6 +898,7 @@
 
       document.getElementById('nav-users-desktop').classList.toggle('is-hidden', !isAdmin);
       document.getElementById('nav-users-mobile').classList.toggle('is-hidden', !isAdmin);
+      document.getElementById('btn-open-reset-modal')?.classList.toggle('is-hidden', !isAdmin);
     }
 
     // =========================================================================
@@ -1065,7 +1097,7 @@
                         <th class="px-3 py-2.5 text-right">Amt Inv</th>
                         <th class="px-3 py-2.5 text-right">Diff Amt</th>
                         <th class="px-3 py-2.5">Issue Type</th>
-                        <th class="px-3 py-2.5">Status & Notes</th>
+                        <th class="px-3 py-2.5">Status &amp; Notes</th>
                         <th class="px-3 py-2.5 text-center">Aksi</th>
                       </tr>
                     </thead>
@@ -1354,7 +1386,7 @@
     }
 
     // =========================================================================
-    // 9. EXCEL UPLOAD HANDLERS (SheetJS)
+    // 9. EXCEL UPLOAD HANDLERS (SheetJS) & RESET DATA
     // =========================================================================
     function appendLog(msg) {
       const box = document.getElementById('upload-log-box');
@@ -1449,6 +1481,59 @@
       } catch (err) {
         showToast('Gagal import Invoice GR: ' + err.message, 'error');
         appendLog('ERROR INVOICE: ' + err.message);
+      }
+    }
+
+    async function handleResetAllData() {
+      const btn = document.getElementById('btn-confirm-reset-data');
+      try {
+        if (currentUser?.role !== 'admin') {
+          showToast('Hanya Admin yang dapat melakukan reset data.', 'warning');
+          return;
+        }
+        if (btn) btn.disabled = true;
+
+        if (IS_PREVIEW) {
+          store.intacs_records = [];
+          store.invoice_records = [];
+          store.recon_results = [];
+          expandedPOs.clear();
+        } else {
+          if (!supabase) throw new Error('SUPABASE_URL & SUPABASE_ANON_KEY belum dikonfigurasi.');
+
+          const delRecon = await supabase.from('recon_results').delete().not('id', 'is', null);
+          if (delRecon.error) throw delRecon.error;
+
+          const delIntacs = await supabase.from('intacs_records').delete().not('id', 'is', null);
+          if (delIntacs.error) throw delIntacs.error;
+
+          const delInvoice = await supabase.from('invoice_records').delete().not('id', 'is', null);
+          if (delInvoice.error) throw delInvoice.error;
+
+          expandedPOs.clear();
+          await loadAllData();
+        }
+
+        const fileIntacs = document.getElementById('file-intacs');
+        const fileInvoice = document.getElementById('file-invoice');
+        const logBox = document.getElementById('upload-log-box');
+        if (fileIntacs) fileIntacs.value = '';
+        if (fileInvoice) fileInvoice.value = '';
+        if (logBox) {
+          logBox.textContent = '';
+          logBox.classList.add('is-hidden');
+        }
+        document.getElementById('modal-reset-data').classList.add('is-hidden');
+
+        renderDashboard();
+        renderReconTable();
+        renderUploadCounts();
+        renderReportTable();
+        showToast('Semua data transaksi & rekonsiliasi berhasil direset. Siap untuk data baru!', 'success');
+      } catch (err) {
+        showToast('Gagal reset data: ' + err.message, 'error');
+      } finally {
+        if (btn) btn.disabled = false;
       }
     }
 
@@ -1627,35 +1712,6 @@
         formOp.classList.remove('is-hidden');
         formAdmin.classList.add('is-hidden');
       });
-      // Klik KPI Card -> pindah ke Data Recon & set filter otomatis
-      document.querySelectorAll('.kpi-card').forEach((card) => {
-        const triggerKpi = () => {
-          const issue = card.dataset.kpiIssue || 'ALL';
-          const isDiff = card.dataset.kpiDiff === 'true';
-          const filterIssueEl = document.getElementById('recon-filter-issue');
-          const filterStatusEl = document.getElementById('recon-filter-status');
-          const searchEl = document.getElementById('recon-search');
-
-          if (filterIssueEl) filterIssueEl.value = issue;
-          if (filterStatusEl) filterStatusEl.value = 'ALL';
-          if (searchEl) searchEl.value = '';
-
-          switchPage('recon');
-          if (isDiff) {
-            showToast('Menampilkan Data Recon untuk memeriksa selisih nominal.', 'info');
-          } else if (issue !== 'ALL') {
-            showToast(`Filter Data Recon: ${issue}`, 'info');
-          }
-        };
-
-        card.addEventListener('click', triggerKpi);
-        card.addEventListener('keydown', (e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            triggerKpi();
-          }
-        });
-      });
 
       // Admin Login Submit (Cek ke tabel app_users)
       formAdmin.addEventListener('submit', async (e) => {
@@ -1719,12 +1775,53 @@
         btn.addEventListener('click', () => switchPage(btn.dataset.page));
       });
 
+      // Klik KPI Card -> pindah ke Data Recon & set filter otomatis
+      document.querySelectorAll('.kpi-card').forEach((card) => {
+        const triggerKpi = () => {
+          const issue = card.dataset.kpiIssue || 'ALL';
+          const isDiff = card.dataset.kpiDiff === 'true';
+          const filterIssueEl = document.getElementById('recon-filter-issue');
+          const filterStatusEl = document.getElementById('recon-filter-status');
+          const searchEl = document.getElementById('recon-search');
+
+          if (filterIssueEl) filterIssueEl.value = issue;
+          if (filterStatusEl) filterStatusEl.value = 'ALL';
+          if (searchEl) searchEl.value = '';
+
+          switchPage('recon');
+          if (isDiff) {
+            showToast('Menampilkan Data Recon untuk memeriksa selisih nominal.', 'info');
+          } else if (issue !== 'ALL') {
+            showToast(`Filter Data Recon: ${issue}`, 'info');
+          }
+        };
+
+        card.addEventListener('click', triggerKpi);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerKpi();
+          }
+        });
+      });
+
       // Logout
       document.getElementById('btn-logout-desktop').addEventListener('click', handleLogout);
       document.getElementById('btn-logout-mobile').addEventListener('click', handleLogout);
 
       // Dashboard & Recon actions
       document.getElementById('btn-refresh-dashboard').addEventListener('click', loadAllData);
+      document.getElementById('btn-open-reset-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-reset-data').classList.remove('is-hidden');
+      });
+      document.getElementById('btn-close-reset-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-reset-data').classList.add('is-hidden');
+      });
+      document.getElementById('btn-cancel-reset-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-reset-data').classList.add('is-hidden');
+      });
+      document.getElementById('btn-confirm-reset-data')?.addEventListener('click', handleResetAllData);
+
       document.getElementById('btn-run-recon').addEventListener('click', runAutoReconciliation);
       document.getElementById('recon-search').addEventListener('input', renderReconTable);
       document.getElementById('recon-filter-issue').addEventListener('change', renderReconTable);
