@@ -20,7 +20,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <style>
-    /* Full-page embed safe container for Blogger Widget */
+    /* Full-page embed safe container */
     #recon-mmki-root {
       position: fixed;
       inset: 0;
@@ -120,8 +120,6 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-[1000010] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
 
-    <!-- Preview Mode Badge Removed -->
-
     <!-- ==================== LOGIN SCREEN ==================== -->
     <div id="login-view" class="flex-1 flex items-center justify-center p-4 overflow-y-auto custom-scroll">
       <div class="glass-panel w-full max-w-md rounded-3xl p-7 sm:p-8">
@@ -146,11 +144,11 @@
           </button>
         </div>
 
-        <!-- Admin Form (Supabase Auth) -->
+        <!-- Admin Form (app_users table) -->
         <form id="form-login-admin" class="space-y-4">
           <div>
-            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Email Admin</label>
-            <input type="email" id="admin-email" required placeholder="admin@mmki.co.id"
+            <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username Admin</label>
+            <input type="text" id="admin-email" required placeholder="admin"
               class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/90 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 text-sm transition" />
           </div>
           <div>
@@ -168,7 +166,7 @@
         <form id="form-login-operator" class="space-y-4 is-hidden">
           <div>
             <label class="block text-xs font-semibold text-slate-600 uppercase tracking-wider mb-1.5">Username / ID Operator</label>
-            <input type="text" id="operator-username" required placeholder="operator01"
+            <input type="text" id="operator-username" required placeholder="operator"
               class="w-full px-4 py-3 rounded-xl border border-slate-200 bg-white/90 focus:outline-none focus:ring-2 focus:ring-sky-500/40 focus:border-sky-500 text-sm transition" />
           </div>
           <div>
@@ -497,11 +495,11 @@
         <section id="page-users" class="is-hidden space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Manajemen User Operator</h2>
-              <p class="text-sm text-slate-500">Kelola akun operator di tabel <code class="bg-slate-100 px-1.5 py-0.5 rounded">app_users</code>.</p>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">Manajemen User</h2>
+              <p class="text-sm text-slate-500">Kelola akun Admin & Operator di tabel <code class="bg-slate-100 px-1.5 py-0.5 rounded">app_users</code>.</p>
             </div>
             <button type="button" id="btn-open-add-user" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow transition">
-              + Tambah Operator
+              + Tambah User
             </button>
           </div>
 
@@ -623,7 +621,7 @@
     <div id="modal-user" class="is-hidden fixed inset-0 z-[1000008] bg-slate-900/40 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="glass-panel w-full max-w-md rounded-3xl p-6 space-y-4">
         <div class="flex items-center justify-between">
-          <h3 class="text-lg font-bold text-slate-900">Tambah Akun Operator</h3>
+          <h3 class="text-lg font-bold text-slate-900">Tambah Akun User</h3>
           <button type="button" id="btn-close-user-modal" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
         </div>
         <form id="form-add-user" class="space-y-3.5">
@@ -638,6 +636,13 @@
           <div>
             <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Password</label>
             <input type="password" id="new-user-password" required placeholder="••••••••" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Role</label>
+            <select id="new-user-role" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm">
+              <option value="operator">Operator</option>
+              <option value="admin">Admin</option>
+            </select>
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" id="btn-cancel-user-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
@@ -689,12 +694,12 @@
     // 1. KONFIGURASI DEPLOYMENT & INISIALISASI SUPABASE
     // =========================================================================
     const cfg = window.RECON_CONFIG || {};
-const IS_PREVIEW = Boolean(cfg.IS_PREVIEW);
-const SUPABASE_URL = cfg.SUPABASE_URL || "";
-const SUPABASE_ANON_KEY = cfg.SUPABASE_ANON_KEY || "";
-const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-  : null;
+    const IS_PREVIEW = Boolean(cfg.IS_PREVIEW);
+    const SUPABASE_URL = String(cfg.SUPABASE_URL || "").trim();
+    const SUPABASE_ANON_KEY = String(cfg.SUPABASE_ANON_KEY || "").trim();
+    const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY)
+      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
 
     // =========================================================================
     // 2. SERVICE WORKER DINAMIS (PWA 1 FILE)
@@ -707,10 +712,10 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
     }
 
     // =========================================================================
-    // 3. STATE APLIKASI (KOSONG / BERSIH UNTUK DEPLOY SUPABASE)
+    // 3. STATE APLIKASI
     // =========================================================================
-    let currentUser = null; // { name, role, username/email }
-    let expandedPOs = new Set(); // Track which PO rows are expanded (+)
+    let currentUser = null; // { name, role, username }
+    let expandedPOs = new Set();
 
     let store = {
       app_users: [],
@@ -747,11 +752,9 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
       return n.toLocaleString('id-ID');
     }
 
-    // Membersihkan tanda kutip tunggal dan mengubah tanggal ke MM/DD/YYYY
     function cleanAndFormatDate(raw) {
       if (!raw) return '';
       if (typeof raw === 'number') {
-        // Excel serial date
         const date = new Date(Math.round((raw - 25569) * 86400 * 1000));
         const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
         const dd = String(date.getUTCDate()).padStart(2, '0');
@@ -760,7 +763,6 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
       }
       const s = String(raw).replace(/^'+/, '').trim();
       if (/^\d{8}$/.test(s)) {
-        // YYYYMMDD -> MM/DD/YYYY
         const yyyy = s.slice(0, 4);
         const mm = s.slice(4, 6);
         const dd = s.slice(6, 8);
@@ -839,7 +841,7 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
     }
 
     // =========================================================================
-    // 6. DATA LOADING (SUPABASE OR PREVIEW)
+    // 6. DATA LOADING (SUPABASE)
     // =========================================================================
     async function loadAllData() {
       try {
@@ -933,7 +935,6 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
         return;
       }
 
-      // Group filtered records by PO No
       const groupsMap = new Map();
       filtered.forEach((r) => {
         const po = String(r.po_no || '-').trim();
@@ -962,14 +963,11 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
       const htmlParts = [];
       groupsMap.forEach((g) => {
         const isExpanded = expandedPOs.has(g.po_no);
-
-        // Dominant PO status
         let poIssue = 'MATCH';
         if (g.items.some((x) => x.issue_type === 'SELISIH_GR')) poIssue = 'SELISIH_GR';
         else if (g.items.some((x) => x.issue_type === 'SELISIH_PO_INTACS')) poIssue = 'SELISIH_PO_INTACS';
         else if (g.items.some((x) => x.issue_type === 'SELISIH_PO_INVOICE')) poIssue = 'SELISIH_PO_INVOICE';
 
-        // Parent Row (PO Summary)
         htmlParts.push(`
           <tr class="bg-white hover:bg-slate-50/90 transition font-medium">
             <td class="px-3 py-3 text-center">
@@ -992,7 +990,6 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
           </tr>
         `);
 
-        // Child Row (Nested Table with Part Details)
         if (isExpanded) {
           const nestedRows = g.items.map((r) => `
             <tr class="hover:bg-white/90 transition border-b border-slate-200/70 last:border-b-0">
@@ -1099,14 +1096,14 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
     function renderUsersTable() {
       const tbody = document.getElementById('users-tbody');
       if (!store.app_users.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada akun operator.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada akun user.</td></tr>`;
         return;
       }
       tbody.innerHTML = store.app_users.map((u) => `
         <tr class="hover:bg-slate-50/80">
           <td class="px-4 py-3 font-bold text-slate-900">${u.username}</td>
           <td class="px-4 py-3 text-slate-700">${u.full_name}</td>
-          <td class="px-4 py-3 uppercase text-[10px] font-bold text-slate-500">${u.role}</td>
+          <td class="px-4 py-3 uppercase text-[10px] font-bold ${u.role === 'admin' ? 'text-sky-700' : 'text-slate-500'}">${u.role}</td>
           <td class="px-4 py-3">
             <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold ${u.is_active ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}">
               ${u.is_active ? 'AKTIF' : 'NONAKTIF'}
@@ -1509,18 +1506,19 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
         const username = document.getElementById('new-user-username').value.trim();
         const full_name = document.getElementById('new-user-fullname').value.trim();
         const password = document.getElementById('new-user-password').value;
+        const role = document.getElementById('new-user-role')?.value || 'operator';
 
         if (IS_PREVIEW) {
-          store.app_users.push({ id: `u-${Date.now()}`, username, full_name, password, role: 'operator', is_active: true });
+          store.app_users.push({ id: `u-${Date.now()}`, username, full_name, password, role, is_active: true });
         } else {
-          const { error } = await supabase.from('app_users').insert([{ username, full_name, password, role: 'operator', is_active: true }]);
+          const { error } = await supabase.from('app_users').insert([{ username, full_name, password, role, is_active: true }]);
           if (error) throw error;
           await loadAllData();
         }
         document.getElementById('modal-user').classList.add('is-hidden');
         document.getElementById('form-add-user').reset();
         renderUsersTable();
-        showToast('Akun operator berhasil ditambahkan.', 'success');
+        showToast(`Akun ${role} berhasil ditambahkan.`, 'success');
       } catch (err) {
         showToast('Gagal menambah user: ' + err.message, 'error');
       }
@@ -1537,7 +1535,7 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
           await loadAllData();
         }
         renderUsersTable();
-        showToast('Status akun operator diperbarui.', 'success');
+        showToast('Status akun diperbarui.', 'success');
       } catch (err) {
         showToast('Gagal mengubah status user: ' + err.message, 'error');
       }
@@ -1553,14 +1551,14 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
           await loadAllData();
         }
         renderUsersTable();
-        showToast('Akun operator dihapus.', 'info');
+        showToast('Akun user dihapus.', 'info');
       } catch (err) {
         showToast('Gagal menghapus user: ' + err.message, 'error');
       }
     }
 
     // =========================================================================
-    // 12. AUTHENTICATION (HYBRID: SUPABASE AUTH + APP_USERS)
+    // 12. AUTHENTICATION (APP_USERS TABLE FOR ADMIN & OPERATOR)
     // =========================================================================
     function enterApp(user) {
       currentUser = user;
@@ -1571,25 +1569,17 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
       loadAllData();
     }
 
-    async function handleLogout() {
-      try {
-        if (!IS_PREVIEW && supabase && currentUser?.role === 'admin') {
-          await supabase.auth.signOut();
-        }
-        currentUser = null;
-        document.getElementById('app-view').classList.add('is-hidden');
-        document.getElementById('login-view').classList.remove('is-hidden');
-        showToast('Anda telah keluar dari aplikasi.', 'info');
-      } catch (err) {
-        showToast('Gagal logout: ' + err.message, 'error');
-      }
+    function handleLogout() {
+      currentUser = null;
+      document.getElementById('app-view').classList.add('is-hidden');
+      document.getElementById('login-view').classList.remove('is-hidden');
+      showToast('Anda telah keluar dari aplikasi.', 'info');
     }
 
     // =========================================================================
     // 13. INITIALIZATION & EVENT BINDINGS
     // =========================================================================
     function init() {
-      // Login tabs
       const tabAdmin = document.getElementById('tab-admin');
       const tabOp = document.getElementById('tab-operator');
       const formAdmin = document.getElementById('form-login-admin');
@@ -1609,28 +1599,35 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
         formAdmin.classList.add('is-hidden');
       });
 
-      // Admin Login Submit
+      // Admin Login Submit (Cek ke tabel app_users)
       formAdmin.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
-          const email = document.getElementById('admin-email').value.trim();
+          const username = document.getElementById('admin-email').value.trim();
           const password = document.getElementById('admin-password').value;
           if (IS_PREVIEW) {
-            enterApp({ name: email.split('@')[0] || 'Admin', email, role: 'admin' });
+            enterApp({ name: username || 'Admin', username, role: 'admin' });
             showToast('Login Admin (Mode Preview) berhasil.', 'success');
             return;
           }
           if (!supabase) throw new Error('SUPABASE_URL & SUPABASE_ANON_KEY belum dikonfigurasi.');
-          const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+          const { data, error } = await supabase
+            .from('app_users')
+            .select('username, password, full_name, role, is_active')
+            .eq('username', username)
+            .eq('role', 'admin')
+            .maybeSingle();
           if (error) throw error;
-          enterApp({ name: data.user.email.split('@')[0], email: data.user.email, role: 'admin' });
+          if (!data || data.password !== password) throw new Error('Username atau password admin salah.');
+          if (!data.is_active) throw new Error('Akun admin sedang dinonaktifkan.');
+          enterApp({ name: data.full_name, username: data.username, role: 'admin' });
           showToast('Login Admin berhasil.', 'success');
         } catch (err) {
           showToast('Login Admin gagal: ' + err.message, 'error');
         }
       });
 
-      // Operator Login Submit
+      // Operator Login Submit (Cek ke tabel app_users)
       formOp.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -1638,7 +1635,7 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
           const password = document.getElementById('operator-password').value;
           if (IS_PREVIEW) {
             const found = store.app_users.find((u) => u.username === username && u.password === password && u.is_active);
-            if (!found) throw new Error('Username/Password salah atau akun nonaktif (Preview: operator01 / 123).');
+            if (!found) throw new Error('Username/Password salah atau akun nonaktif.');
             enterApp({ name: found.full_name, username: found.username, role: 'operator' });
             showToast('Login Operator (Mode Preview) berhasil.', 'success');
             return;
@@ -1706,16 +1703,6 @@ const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
       document.getElementById('btn-close-part-modal').addEventListener('click', () => document.getElementById('modal-part').classList.add('is-hidden'));
       document.getElementById('btn-cancel-part-modal').addEventListener('click', () => document.getElementById('modal-part').classList.add('is-hidden'));
       document.getElementById('form-save-part').addEventListener('submit', handleSavePart);
-
-      // Check existing Supabase session if IS_PREVIEW = false
-      if (!IS_PREVIEW && supabase) {
-        supabase.auth.getSession().then(({ data }) => {
-          if (data?.session?.user) {
-            const email = data.session.user.email || 'Admin';
-            enterApp({ name: email.split('@')[0], email, role: 'admin' });
-          }
-        }).catch(() => {});
-      }
     }
 
     init();
