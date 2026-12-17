@@ -2271,32 +2271,7 @@
       };
     }
 
-    function exportReportExcel() {
-      try {
-        const allRows = store.recon_results || [];
-        if (!allRows.length) return showToast('Belum ada data rekonsiliasi untuk diexport.', 'warning');
-
-        const okRows = allRows.filter((r) => r.issue_type === 'MATCH').map(mapRowForExcel);
-        const diffRows = allRows.filter((r) => r.issue_type !== 'MATCH').map(mapRowForExcel);
-
-        const wb = XLSX.utils.book_new();
-        const wsAll = XLSX.utils.json_to_sheet(allRows.map(mapRowForExcel));
-        const wsOk = XLSX.utils.json_to_sheet(okRows.length ? okRows : [{ Info: 'Tidak ada data OK.' }]);
-        const wsDiff = XLSX.utils.json_to_sheet(diffRows.length ? diffRows : [{ Info: 'Tidak ada data selisih.' }]);
-
-        XLSX.utils.book_append_sheet(wb, wsDiff, 'Item_Selisih');
-        XLSX.utils.book_append_sheet(wb, wsOk, 'OK_Intac_vs_Invoice');
-        XLSX.utils.book_append_sheet(wb, wsAll, 'Semua_Data');
-
-        const fileName = `Recon_MMKI_Laporan_${new Date().toISOString().slice(0, 10)}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast('File Excel (.xlsx) berhasil diunduh.', 'success');
-      } catch (err) {
-        showToast('Gagal export Excel: ' + err.message, 'error');
-      }
-    }
-
-   function exportSelectedPOsExcel() {
+    function exportSelectedPOsExcel() {
   try {
     if (!selectedPOs.size) {
       return showToast('Pilih minimal 1 PO terlebih dahulu.', 'warning');
@@ -2320,57 +2295,22 @@
       'Hasil', 'Status', 'Catatan'
     ];
 
-    // Kelompokkan per PO
-    const groups = new Map();
-    detailRows.forEach((r) => {
-      const po = String(r.po_no || '-').trim();
-      if (!groups.has(po)) groups.set(po, []);
-      groups.get(po).push(r);
-    });
-
     const sumOf = (items, key) => items.reduce((s, r) => s + (Number(r[key]) || 0), 0);
 
     const aoa = [header];
-    const summaryRows = [];
-
-    groups.forEach((items, po) => {
-      // Baris rincian per part
-      items.forEach((r) => {
-        aoa.push([
-          r.po_no || '', r.part_no || '', r.part_name || '', r.do_no || '', r.gr_no || '',
-          Number(r.qty_intacs) || 0, Number(r.qty_invoice) || 0, Number(r.diff_qty) || 0,
-          Number(r.amount_intacs) || 0, Number(r.amount_invoice) || 0, Number(r.diff_amount) || 0,
-          r.issue_type === 'MATCH' ? 'OK' : r.issue_type,
-          r.status || '', r.notes || ''
-        ]);
-      });
-
-      // Baris subtotal per PO
-      const tot = {
-        qi: sumOf(items, 'qty_intacs'), qv: sumOf(items, 'qty_invoice'), dq: sumOf(items, 'diff_qty'),
-        ai: sumOf(items, 'amount_intacs'), av: sumOf(items, 'amount_invoice'), da: sumOf(items, 'diff_amount')
-      };
+    detailRows.forEach((r) => {
       aoa.push([
-        po, `TOTAL PO (${items.length} part)`, '', '', '',
-        tot.qi, tot.qv, tot.dq, tot.ai, tot.av, tot.da, '', '', ''
+        r.po_no || '', r.part_no || '', r.part_name || '', r.do_no || '', r.gr_no || '',
+        Number(r.qty_intacs) || 0, Number(r.qty_invoice) || 0, Number(r.diff_qty) || 0,
+        Number(r.amount_intacs) || 0, Number(r.amount_invoice) || 0, Number(r.diff_amount) || 0,
+        r.issue_type === 'MATCH' ? 'OK' : r.issue_type,
+        r.status || '', r.notes || ''
       ]);
-      aoa.push([]); // baris kosong pemisah
-
-      summaryRows.push({
-        'PO No': po,
-        'Jml Part': items.length,
-        'Qty Intacs': tot.qi,
-        'Qty Portal/Invoice': tot.qv,
-        'Diff Qty': tot.dq,
-        'Amount Intacs': tot.ai,
-        'Amount Portal/Invoice': tot.av,
-        'Diff Amount': tot.da
-      });
     });
 
-    // Grand total
+    const poCount = new Set(detailRows.map((r) => String(r.po_no || '-').trim())).size;
     aoa.push([
-      'GRAND TOTAL', `${groups.size} PO / ${detailRows.length} part`, '', '', '',
+      'GRAND TOTAL', `${poCount} PO / ${detailRows.length} part`, '', '', '',
       sumOf(detailRows, 'qty_intacs'), sumOf(detailRows, 'qty_invoice'), sumOf(detailRows, 'diff_qty'),
       sumOf(detailRows, 'amount_intacs'), sumOf(detailRows, 'amount_invoice'), sumOf(detailRows, 'diff_amount'),
       '', '', ''
@@ -2382,11 +2322,10 @@
       { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 16 }, { wch: 20 }, { wch: 14 },
       { wch: 20 }, { wch: 12 }, { wch: 30 }
     ];
-    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+    wsDetail['!autofilter'] = { ref: `A1:N${detailRows.length + 1}` };
 
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih'); // sheet pertama = rincian
-    XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary_PO_Terpilih');
+    XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih');
 
     const dateTag = new Date().toISOString().slice(0, 10);
     XLSX.writeFile(wb, `Recon_MMKI_${selectedPOs.size}PO_${dateTag}.xlsx`);
