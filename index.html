@@ -2270,6 +2270,30 @@
         'Catatan': r.notes || ''
       };
     }
+        function exportReportExcel() {
+      try {
+        const allRows = store.recon_results || [];
+        if (!allRows.length) return showToast('Belum ada data rekonsiliasi untuk diexport.', 'warning');
+
+        const okRows = allRows.filter((r) => r.issue_type === 'MATCH').map(mapRowForExcel);
+        const diffRows = allRows.filter((r) => r.issue_type !== 'MATCH').map(mapRowForExcel);
+
+        const wb = XLSX.utils.book_new();
+        const wsAll = XLSX.utils.json_to_sheet(allRows.map(mapRowForExcel));
+        const wsOk = XLSX.utils.json_to_sheet(okRows.length ? okRows : [{ Info: 'Tidak ada data OK.' }]);
+        const wsDiff = XLSX.utils.json_to_sheet(diffRows.length ? diffRows : [{ Info: 'Tidak ada data selisih.' }]);
+
+        XLSX.utils.book_append_sheet(wb, wsDiff, 'Item_Selisih');
+        XLSX.utils.book_append_sheet(wb, wsOk, 'OK_Intac_vs_Invoice');
+        XLSX.utils.book_append_sheet(wb, wsAll, 'Semua_Data');
+
+        const fileName = `Recon_MMKI_Laporan_${new Date().toISOString().slice(0, 10)}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+        showToast('File Excel (.xlsx) berhasil diunduh.', 'success');
+      } catch (err) {
+        showToast('Gagal export Excel: ' + err.message, 'error');
+      }
+    }
 
     function exportSelectedPOsExcel() {
   try {
