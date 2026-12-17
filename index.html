@@ -119,11 +119,7 @@
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 right-4 z-[1000010] flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
 
-    <!-- Preview Mode Badge (Hidden when IS_PREVIEW = false) -->
-    <div id="preview-badge" class="is-hidden fixed bottom-20 md:bottom-4 right-4 z-[1000005] bg-amber-500/95 text-white text-xs font-semibold px-3 py-1.5 rounded-full shadow-lg flex items-center gap-1.5 backdrop-blur-md">
-      <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
-      Mode Preview Aktif
-    </div>
+    <!-- Preview Mode Badge Removed -->
 
     <!-- ==================== LOGIN SCREEN ==================== -->
     <div id="login-view" class="flex-1 flex items-center justify-center p-4 overflow-y-auto custom-scroll">
@@ -184,21 +180,6 @@
             Masuk sebagai Operator
           </button>
         </form>
-
-        <!-- Quick Login (ONLY visible when IS_PREVIEW = true) -->
-        <div id="quick-login-box" class="is-hidden mt-6 pt-5 border-t border-slate-200">
-          <p class="text-[11px] font-semibold text-amber-600 uppercase tracking-wider text-center mb-2.5">Akses Cepat (Mode Preview)</p>
-          <div class="grid grid-cols-2 gap-2.5">
-            <button type="button" id="btn-quick-admin"
-              class="py-2 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition">
-              Quick Login Admin
-            </button>
-            <button type="button" id="btn-quick-operator"
-              class="py-2 px-3 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-xs font-semibold transition">
-              Quick Login Operator
-            </button>
-          </div>
-        </div>
       </div>
     </div>
 
@@ -706,9 +687,9 @@
     // =========================================================================
     // 1. KONFIGURASI DEPLOYMENT & INISIALISASI SUPABASE
     // =========================================================================
-    const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
-    const SUPABASE_URL = "https://mnqoywymhigwpakacdqa.supabase.co";
-    const SUPABASE_ANON_KEY = "sb_publishable_PLHqLErAgSuMmLisMT4chg_HUeWsDT6";
+    const IS_PREVIEW = false; // Mode Produksi aktif (terhubung 100% ke Supabase)
+    const SUPABASE_URL = "URL_SUPABASE_ANDA";
+    const SUPABASE_ANON_KEY = "ANON_KEY_ANDA";
     const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith('http'))
       ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
@@ -724,36 +705,17 @@
     }
 
     // =========================================================================
-    // 3. STATE & DATA DUMMY (HANYA AKTIF SAAT IS_PREVIEW = true, MAX 2 PO)
+    // 3. STATE APLIKASI (KOSONG / BERSIH UNTUK DEPLOY SUPABASE)
     // =========================================================================
     let currentUser = null; // { name, role, username/email }
     let expandedPOs = new Set(); // Track which PO rows are expanded (+)
 
     let store = {
-      app_users: IS_PREVIEW ? [
-        { id: 'u1', username: 'operator01', password: '123', full_name: 'Operator MMKI', role: 'operator', is_active: true },
-        { id: 'u2', username: 'staff_gr', password: '123', full_name: 'Staff GR', role: 'operator', is_active: true }
-      ] : [],
-      intacs_records: IS_PREVIEW ? [
-        { id: 'int-1', do_no: 'DO-261201', do_date: '12/10/2026', po_no: '2004658770', dn_no: 'DN-8801', currency: 'IDR', inv_id: 'INV-9001', part_name: 'BRACKET ASSY', part_no: '21710W070P', qty: 100, unit: 'PCS', amount: 15000000 },
-        { id: 'int-2', do_no: 'DO-261202', do_date: '12/11/2026', po_no: '2004658770', dn_no: 'DN-8802', currency: 'IDR', inv_id: 'INV-9002', part_name: 'COVER COMP', part_no: '27125B000P', qty: 50, unit: 'PCS', amount: 7500000 },
-        { id: 'int-3', do_no: 'DO-261203', do_date: '12/12/2026', po_no: '2004659112', dn_no: 'DN-8805', currency: 'IDR', inv_id: 'INV-9003', part_name: 'RETAINER PLATE', part_no: '31120X110P', qty: 80, unit: 'PCS', amount: 8000000 }
-      ] : [],
-      invoice_records: IS_PREVIEW ? [
-        { id: 'inv-1', plant_code: 'MMKI', po_no: '2004658770', gr_no: 'GR-5001', gr_line: '10', gr_date: '12/10/2026', delivery_note: 'DN-8801', material_no: '21710W070P', material_name: 'BRACKET ASSY', qty: 100, unit: 'PCS', currency: 'IDR', price: 150000, amount: 15000000, vat_percent: 11, vat: 1650000, transaction_type: 'GR', status_gr: 'POSTED' },
-        { id: 'inv-2', plant_code: 'MMKI', po_no: '2004658770', gr_no: 'GR-5002', gr_line: '20', gr_date: '12/11/2026', delivery_note: 'DN-8802', material_no: '27125B000P', material_name: 'COVER COMP', qty: 45, unit: 'PCS', currency: 'IDR', price: 150000, amount: 6750000, vat_percent: 11, vat: 742500, transaction_type: 'GR', status_gr: 'POSTED' },
-        { id: 'inv-3', plant_code: 'MMKI', po_no: '2004659112', gr_no: 'GR-5009', gr_line: '10', gr_date: '12/12/2026', delivery_note: 'DN-8805', material_no: '31120X110P', material_name: 'RETAINER PLATE', qty: 80, unit: 'PCS', currency: 'IDR', price: 100000, amount: 8000000, vat_percent: 11, vat: 880000, transaction_type: 'GR', status_gr: 'POSTED' }
-      ] : [],
-      recon_results: IS_PREVIEW ? [
-        { id: 'rec-1', po_no: '2004658770', part_no: '21710W070P', part_name: 'BRACKET ASSY', do_no: 'DO-261201', gr_no: 'GR-5001', qty_intacs: 100, qty_invoice: 100, diff_qty: 0, amount_intacs: 15000000, amount_invoice: 15000000, diff_amount: 0, issue_type: 'MATCH', status: 'RESOLVED', notes: 'Sesuai dokumen DO dan GR.' },
-        { id: 'rec-2', po_no: '2004658770', part_no: '27125B000P', part_name: 'COVER COMP', do_no: 'DO-261202', gr_no: 'GR-5002', qty_intacs: 50, qty_invoice: 45, diff_qty: 5, amount_intacs: 7500000, amount_invoice: 6750000, diff_amount: 750000, issue_type: 'SELISIH_GR', status: 'OPEN', notes: 'Kurang GR 5 PCS, cek surat jalan.' },
-        { id: 'rec-3', po_no: '2004659112', part_no: '31120X110P', part_name: 'RETAINER PLATE', do_no: 'DO-261203', gr_no: 'GR-5009', qty_intacs: 80, qty_invoice: 80, diff_qty: 0, amount_intacs: 8000000, amount_invoice: 8000000, diff_amount: 0, issue_type: 'MATCH', status: 'RESOLVED', notes: 'Cocok 100%.' }
-      ] : [],
-      master_parts: IS_PREVIEW ? [
-        { id: 'mp-1', part_code: 'PT-001', part_no: '21710W070P', part_name: 'BRACKET ASSY', price: 150000 },
-        { id: 'mp-2', part_code: 'PT-002', part_no: '27125B000P', part_name: 'COVER COMP', price: 150000 },
-        { id: 'mp-3', part_code: 'PT-003', part_no: '31120X110P', part_name: 'RETAINER PLATE', price: 100000 }
-      ] : []
+      app_users: [],
+      intacs_records: [],
+      invoice_records: [],
+      recon_results: [],
+      master_parts: []
     };
 
     // =========================================================================
@@ -1625,10 +1587,6 @@
     // 13. INITIALIZATION & EVENT BINDINGS
     // =========================================================================
     function init() {
-      // Strictly show/hide preview elements based on IS_PREVIEW
-      document.getElementById('preview-badge').classList.toggle('is-hidden', !IS_PREVIEW);
-      document.getElementById('quick-login-box').classList.toggle('is-hidden', !IS_PREVIEW);
-
       // Login tabs
       const tabAdmin = document.getElementById('tab-admin');
       const tabOp = document.getElementById('tab-operator');
@@ -1697,18 +1655,6 @@
         } catch (err) {
           showToast('Login Operator gagal: ' + err.message, 'error');
         }
-      });
-
-      // Quick Login (Preview only)
-      document.getElementById('btn-quick-admin').addEventListener('click', () => {
-        if (!IS_PREVIEW) return;
-        enterApp({ name: 'Admin MMKI', email: 'admin@mmki.co.id', role: 'admin' });
-        showToast('Masuk sebagai Admin (Preview).', 'success');
-      });
-      document.getElementById('btn-quick-operator').addEventListener('click', () => {
-        if (!IS_PREVIEW) return;
-        enterApp({ name: 'Operator MMKI', username: 'operator01', role: 'operator' });
-        showToast('Masuk sebagai Operator (Preview).', 'success');
       });
 
       // Navigation clicks
