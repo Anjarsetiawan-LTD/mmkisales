@@ -2296,59 +2296,105 @@
       }
     }
 
-    function exportSelectedPOsExcel() {
-      try {
-        if (!selectedPOs.size) {
-          return showToast('Pilih minimal 1 PO terlebih dahulu.', 'warning');
-        }
-
-        const detailRows = (store.recon_results || []).filter((r) =>
-          selectedPOs.has(String(r.po_no || '-').trim())
-        );
-        if (!detailRows.length) {
-          return showToast('Data untuk PO yang dipilih tidak ditemukan.', 'warning');
-        }
-
-        const summaryMap = new Map();
-        detailRows.forEach((r) => {
-          const po = String(r.po_no || '-').trim();
-          if (!summaryMap.has(po)) {
-            summaryMap.set(po, {
-              'PO No': po,
-              'Jml Part': 0,
-              'Qty Intacs': 0,
-              'Qty Portal/Invoice': 0,
-              'Diff Qty': 0,
-              'Amount Intacs': 0,
-              'Amount Portal/Invoice': 0,
-              'Diff Amount': 0
-            });
-          }
-          const s = summaryMap.get(po);
-          s['Jml Part'] += 1;
-          s['Qty Intacs'] += Number(r.qty_intacs) || 0;
-          s['Qty Portal/Invoice'] += Number(r.qty_invoice) || 0;
-          s['Diff Qty'] += Number(r.diff_qty) || 0;
-          s['Amount Intacs'] += Number(r.amount_intacs) || 0;
-          s['Amount Portal/Invoice'] += Number(r.amount_invoice) || 0;
-          s['Diff Amount'] += Number(r.diff_amount) || 0;
-        });
-
-        const wb = XLSX.utils.book_new();
-        const wsSummary = XLSX.utils.json_to_sheet(Array.from(summaryMap.values()));
-        const wsDetail = XLSX.utils.json_to_sheet(detailRows.map(mapRowForExcel));
-
-        XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary_PO_Terpilih');
-        XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih');
-
-        const dateTag = new Date().toISOString().slice(0, 10);
-        const fileName = `Recon_MMKI_${selectedPOs.size}PO_${dateTag}.xlsx`;
-        XLSX.writeFile(wb, fileName);
-        showToast(`Berhasil export ${selectedPOs.size} PO (${detailRows.length} baris part).`, 'success');
-      } catch (err) {
-        showToast('Gagal export PO terpilih: ' + err.message, 'error');
-      }
+   function exportSelectedPOsExcel() {
+  try {
+    if (!selectedPOs.size) {
+      return showToast('Pilih minimal 1 PO terlebih dahulu.', 'warning');
     }
+
+    const detailRows = (store.recon_results || [])
+      .filter((r) => selectedPOs.has(String(r.po_no || '-').trim()))
+      .sort((a, b) =>
+        String(a.po_no || '').localeCompare(String(b.po_no || '')) ||
+        String(a.part_no || '').localeCompare(String(b.part_no || ''))
+      );
+
+    if (!detailRows.length) {
+      return showToast('Data untuk PO yang dipilih tidak ditemukan.', 'warning');
+    }
+
+    const header = [
+      'PO No', 'Part No', 'Part Name', 'DO No', 'GR No',
+      'Qty Intacs', 'Qty Portal/Invoice', 'Diff Qty',
+      'Amount Intacs', 'Amount Portal/Invoice', 'Diff Amount',
+      'Hasil', 'Status', 'Catatan'
+    ];
+
+    // Kelompokkan per PO
+    const groups = new Map();
+    detailRows.forEach((r) => {
+      const po = String(r.po_no || '-').trim();
+      if (!groups.has(po)) groups.set(po, []);
+      groups.get(po).push(r);
+    });
+
+    const sumOf = (items, key) => items.reduce((s, r) => s + (Number(r[key]) || 0), 0);
+
+    const aoa = [header];
+    const summaryRows = [];
+
+    groups.forEach((items, po) => {
+      // Baris rincian per part
+      items.forEach((r) => {
+        aoa.push([
+          r.po_no || '', r.part_no || '', r.part_name || '', r.do_no || '', r.gr_no || '',
+          Number(r.qty_intacs) || 0, Number(r.qty_invoice) || 0, Number(r.diff_qty) || 0,
+          Number(r.amount_intacs) || 0, Number(r.amount_invoice) || 0, Number(r.diff_amount) || 0,
+          r.issue_type === 'MATCH' ? 'OK' : r.issue_type,
+          r.status || '', r.notes || ''
+        ]);
+      });
+
+      // Baris subtotal per PO
+      const tot = {
+        qi: sumOf(items, 'qty_intacs'), qv: sumOf(items, 'qty_invoice'), dq: sumOf(items, 'diff_qty'),
+        ai: sumOf(items, 'amount_intacs'), av: sumOf(items, 'amount_invoice'), da: sumOf(items, 'diff_amount')
+      };
+      aoa.push([
+        po, `TOTAL PO (${items.length} part)`, '', '', '',
+        tot.qi, tot.qv, tot.dq, tot.ai, tot.av, tot.da, '', '', ''
+      ]);
+      aoa.push([]); // baris kosong pemisah
+
+      summaryRows.push({
+        'PO No': po,
+        'Jml Part': items.length,
+        'Qty Intacs': tot.qi,
+        'Qty Portal/Invoice': tot.qv,
+        'Diff Qty': tot.dq,
+        'Amount Intacs': tot.ai,
+        'Amount Portal/Invoice': tot.av,
+        'Diff Amount': tot.da
+      });
+    });
+
+    // Grand total
+    aoa.push([
+      'GRAND TOTAL', `${groups.size} PO / ${detailRows.length} part`, '', '', '',
+      sumOf(detailRows, 'qty_intacs'), sumOf(detailRows, 'qty_invoice'), sumOf(detailRows, 'diff_qty'),
+      sumOf(detailRows, 'amount_intacs'), sumOf(detailRows, 'amount_invoice'), sumOf(detailRows, 'diff_amount'),
+      '', '', ''
+    ]);
+
+    const wsDetail = XLSX.utils.aoa_to_sheet(aoa);
+    wsDetail['!cols'] = [
+      { wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 16 }, { wch: 16 },
+      { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 16 }, { wch: 20 }, { wch: 14 },
+      { wch: 20 }, { wch: 12 }, { wch: 30 }
+    ];
+    const wsSummary = XLSX.utils.json_to_sheet(summaryRows);
+
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih'); // sheet pertama = rincian
+    XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary_PO_Terpilih');
+
+    const dateTag = new Date().toISOString().slice(0, 10);
+    XLSX.writeFile(wb, `Recon_MMKI_${selectedPOs.size}PO_${dateTag}.xlsx`);
+    showToast(`Berhasil export ${selectedPOs.size} PO (${detailRows.length} baris part).`, 'success');
+  } catch (err) {
+    showToast('Gagal export PO terpilih: ' + err.message, 'error');
+  }
+}
 
     // =========================================================================
     // 13. USER MANAGEMENT (ADMIN ONLY)
