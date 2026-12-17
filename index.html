@@ -706,9 +706,9 @@
     // =========================================================================
     // 1. KONFIGURASI DEPLOYMENT & INISIALISASI SUPABASE
     // =========================================================================
-    const IS_PREVIEW = true; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
-    const SUPABASE_URL = "URL_SUPABASE_ANDA";
-    const SUPABASE_ANON_KEY = "ANON_KEY_ANDA";
+    const IS_PREVIEW = false; // Ubah menjadi false SAAT DEPLOY agar mode preview & data dummy hilang dan terhubung 100% ke Supabase
+    const SUPABASE_URL = "https://mnqoywymhigwpakacdqa.supabase.co";
+    const SUPABASE_ANON_KEY = "sb_publishable_PLHqLErAgSuMmLisMT4chg_HUeWsDT6";
     const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith('http'))
       ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
       : null;
