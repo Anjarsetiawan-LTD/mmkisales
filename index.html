@@ -390,10 +390,20 @@
             </select>
           </div>
 
-          <!-- Expand / Collapse Controls -->
+          <!-- Expand / Collapse & Export Controls -->
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="text-xs text-slate-500">Klik tombol <span class="font-bold text-slate-700">+</span> pada baris PO untuk melihat rincian detail per Part No.</p>
-            <div class="flex items-center gap-2">
+            <p class="text-xs text-slate-500">
+              Klik tombol <span class="font-bold text-slate-700">+</span> untuk detail part, atau centang PO untuk export.
+            </p>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="selected-po-count" class="text-xs font-bold text-sky-700 bg-sky-50 border border-sky-200 px-3 py-1.5 rounded-xl">
+                0 PO dipilih
+              </span>
+              <button type="button" id="btn-export-selected-po"
+                class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition disabled:opacity-40 disabled:cursor-not-allowed"
+                disabled>
+                Export Terpilih (.xlsx)
+              </button>
               <button type="button" id="btn-expand-all" class="px-3 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition">
                 Expand All (+)
               </button>
@@ -409,6 +419,11 @@
               <table class="w-full text-left border-collapse min-w-[980px]">
                 <thead>
                   <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th class="px-3 py-3.5 w-10 text-center">
+                      <input type="checkbox" id="recon-select-all-po"
+                        class="w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer"
+                        title="Pilih semua PO yang tampil" />
+                    </th>
                     <th class="px-3 py-3.5 w-12 text-center">+/-</th>
                     <th class="px-4 py-3.5">PO No</th>
                     <th class="px-4 py-3.5 text-center">Jml Part</th>
@@ -904,17 +919,41 @@
     // =========================================================================
     let currentUser = null; // { name, role, username }
     let expandedPOs = new Set();
+    let selectedPOs = new Set();
     let activeScanPoForModal = '';
     let activeReportTab = 'DIFF'; // 'DIFF' | 'OK' | 'ALL'
 
-    let store = {
-      app_users: [],
+    const store = {
       intacs_records: [],
       invoice_records: [],
       recon_results: [],
+      app_users: [
+        { id: 'u-demo-op', username: 'operator01', full_name: 'Operator Demo', password: '123', role: 'operator', is_active: true }
+      ],
       master_parts: [],
-      po_scans: {} // { [poNo]: { fileName, scannedAt, pos, dos, parts, matches, rawText } }
+      po_scans: {}
     };
+
+    function updateSelectedPoUI(visiblePoList = []) {
+      const countEl = document.getElementById('selected-po-count');
+      const exportBtn = document.getElementById('btn-export-selected-po');
+      const selectAllEl = document.getElementById('recon-select-all-po');
+
+      const count = selectedPOs.size;
+      if (countEl) countEl.textContent = `${count} PO dipilih`;
+      if (exportBtn) exportBtn.disabled = count === 0;
+
+      if (selectAllEl) {
+        if (!visiblePoList.length) {
+          selectAllEl.checked = false;
+          selectAllEl.indeterminate = false;
+        } else {
+          const selectedVisible = visiblePoList.filter((po) => selectedPOs.has(po)).length;
+          selectAllEl.checked = selectedVisible === visiblePoList.length;
+          selectAllEl.indeterminate = selectedVisible > 0 && selectedVisible < visiblePoList.length;
+        }
+      }
+    }
 
     // =========================================================================
     // 4. UTILITIES (Toast, Formatters, Date Cleaner)
@@ -1060,7 +1099,7 @@
 
     async function loadAllData() {
       try {
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           renderDashboard();
           renderReconTable();
           renderUploadCounts();
@@ -1229,7 +1268,8 @@
       });
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="10" class="px-4 py-10 text-center text-slate-400">Belum ada data rekonsiliasi yang sesuai filter.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="11" class="px-4 py-10 text-center text-slate-400">Belum ada data rekonsiliasi yang sesuai filter.</td></tr>`;
+        updateSelectedPoUI([]);
         return;
       }
 
@@ -1261,6 +1301,8 @@
       const htmlParts = [];
       groupsMap.forEach((g) => {
         const isExpanded = expandedPOs.has(g.po_no);
+        const isSelected = selectedPOs.has(g.po_no);
+
         let poIssue = 'MATCH';
         if (g.items.some((x) => x.issue_type === 'SELISIH_GR')) poIssue = 'SELISIH_GR';
         else if (g.items.some((x) => x.issue_type === 'SELISIH_PO_INTACS')) poIssue = 'SELISIH_PO_INTACS';
@@ -1276,7 +1318,11 @@
           : '';
 
         htmlParts.push(`
-          <tr class="bg-white hover:bg-slate-50/90 transition font-medium">
+          <tr class="${isSelected ? 'bg-sky-50/70' : 'bg-white'} hover:bg-slate-50/90 transition font-medium">
+            <td class="px-3 py-3 text-center">
+              <input type="checkbox" data-po-select="${g.po_no}" ${isSelected ? 'checked' : ''}
+                class="chk-select-po w-4 h-4 rounded border-slate-300 text-sky-600 focus:ring-sky-500 cursor-pointer" />
+            </td>
             <td class="px-3 py-3 text-center">
               <button type="button" data-po-toggle="${g.po_no}"
                 class="btn-toggle-po w-7 h-7 rounded-lg border font-extrabold text-sm inline-flex items-center justify-center transition ${isExpanded ? 'bg-slate-900 text-white border-slate-900' : 'bg-slate-100 hover:bg-slate-200 text-slate-800 border-slate-200'}">
@@ -1329,7 +1375,7 @@
 
           htmlParts.push(`
             <tr class="bg-slate-50/90">
-              <td colspan="10" class="px-4 py-3">
+              <td colspan="11" class="px-4 py-3">
                 <div class="rounded-2xl border border-slate-200/90 bg-white/80 backdrop-blur-sm overflow-x-auto custom-scroll shadow-inner">
                   <table class="w-full text-left border-collapse min-w-[820px] text-[11px]">
                     <thead>
@@ -1357,6 +1403,18 @@
       });
 
       tbody.innerHTML = htmlParts.join('');
+
+      const visiblePoList = Array.from(groupsMap.keys());
+      updateSelectedPoUI(visiblePoList);
+
+      document.querySelectorAll('.chk-select-po').forEach((chk) => {
+        chk.addEventListener('change', () => {
+          const po = chk.dataset.poSelect;
+          if (chk.checked) selectedPOs.add(po);
+          else selectedPOs.delete(po);
+          updateSelectedPoUI(visiblePoList);
+        });
+      });
 
       document.querySelectorAll('.btn-toggle-po').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -1571,7 +1629,7 @@
           price: Number(document.getElementById('part-price-input').value) || 0,
           updated_at: new Date().toISOString()
         };
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           if (id) {
             const idx = store.master_parts.findIndex((x) => x.id === id);
             if (idx > -1) store.master_parts[idx] = { ...store.master_parts[idx], ...payload };
@@ -1598,7 +1656,7 @@
 
     async function deletePart(id) {
       try {
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           store.master_parts = store.master_parts.filter((x) => x.id !== id);
         } else {
           const { error } = await supabase.from('master_parts').delete().eq('id', id);
@@ -1949,7 +2007,7 @@
           });
         });
 
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           store.recon_results = results.map((r, i) => ({ ...r, id: `rec-${Date.now()}-${i}` }));
           setReconProgress(100, 'Rekonsiliasi selesai!', `${results.length} baris diproses`);
         } else {
@@ -2029,7 +2087,7 @@
           amount: Number(r['Amount']) || 0
         })).filter((r) => r.po_no && r.part_no);
 
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           mapped.forEach((m, i) => store.intacs_records.push({ ...m, id: `int-up-${Date.now()}-${i}` }));
         } else {
           const { error } = await supabase.from('intacs_records').upsert(mapped, { onConflict: 'do_no,po_no,part_no' });
@@ -2073,7 +2131,7 @@
           status_gr: String(r['Status GR'] || '').trim()
         })).filter((r) => r.po_no && r.material_no);
 
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           mapped.forEach((m, i) => store.invoice_records.push({ ...m, id: `inv-up-${Date.now()}-${i}` }));
         } else {
           const { error } = await supabase.from('invoice_records').upsert(mapped, { onConflict: 'gr_no,gr_line,po_no,material_no' });
@@ -2100,14 +2158,13 @@
         }
         if (btn) btn.disabled = true;
 
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           store.intacs_records = [];
           store.invoice_records = [];
           store.recon_results = [];
           expandedPOs.clear();
+          selectedPOs.clear();
         } else {
-          if (!supabase) throw new Error('SUPABASE_URL & SUPABASE_ANON_KEY belum dikonfigurasi.');
-
           const delRecon = await supabase.from('recon_results').delete().not('id', 'is', null);
           if (delRecon.error) throw delRecon.error;
 
@@ -2118,6 +2175,7 @@
           if (delInvoice.error) throw delInvoice.error;
 
           expandedPOs.clear();
+          selectedPOs.clear();
           await loadAllData();
         }
 
@@ -2173,7 +2231,7 @@
         const status = document.getElementById('edit-recon-status').value;
         const notes = document.getElementById('edit-recon-notes').value.trim();
 
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           const idx = store.recon_results.findIndex((r) => r.id === id);
           if (idx > -1) {
             store.recon_results[idx] = { ...store.recon_results[idx], status, notes, updated_by: currentUser?.name || 'User' };
@@ -2238,6 +2296,60 @@
       }
     }
 
+    function exportSelectedPOsExcel() {
+      try {
+        if (!selectedPOs.size) {
+          return showToast('Pilih minimal 1 PO terlebih dahulu.', 'warning');
+        }
+
+        const detailRows = (store.recon_results || []).filter((r) =>
+          selectedPOs.has(String(r.po_no || '-').trim())
+        );
+        if (!detailRows.length) {
+          return showToast('Data untuk PO yang dipilih tidak ditemukan.', 'warning');
+        }
+
+        const summaryMap = new Map();
+        detailRows.forEach((r) => {
+          const po = String(r.po_no || '-').trim();
+          if (!summaryMap.has(po)) {
+            summaryMap.set(po, {
+              'PO No': po,
+              'Jml Part': 0,
+              'Qty Intacs': 0,
+              'Qty Portal/Invoice': 0,
+              'Diff Qty': 0,
+              'Amount Intacs': 0,
+              'Amount Portal/Invoice': 0,
+              'Diff Amount': 0
+            });
+          }
+          const s = summaryMap.get(po);
+          s['Jml Part'] += 1;
+          s['Qty Intacs'] += Number(r.qty_intacs) || 0;
+          s['Qty Portal/Invoice'] += Number(r.qty_invoice) || 0;
+          s['Diff Qty'] += Number(r.diff_qty) || 0;
+          s['Amount Intacs'] += Number(r.amount_intacs) || 0;
+          s['Amount Portal/Invoice'] += Number(r.amount_invoice) || 0;
+          s['Diff Amount'] += Number(r.diff_amount) || 0;
+        });
+
+        const wb = XLSX.utils.book_new();
+        const wsSummary = XLSX.utils.json_to_sheet(Array.from(summaryMap.values()));
+        const wsDetail = XLSX.utils.json_to_sheet(detailRows.map(mapRowForExcel));
+
+        XLSX.utils.book_append_sheet(wb, wsSummary, 'Summary_PO_Terpilih');
+        XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih');
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        const fileName = `Recon_MMKI_${selectedPOs.size}PO_${dateTag}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+        showToast(`Berhasil export ${selectedPOs.size} PO (${detailRows.length} baris part).`, 'success');
+      } catch (err) {
+        showToast('Gagal export PO terpilih: ' + err.message, 'error');
+      }
+    }
+
     // =========================================================================
     // 13. USER MANAGEMENT (ADMIN ONLY)
     // =========================================================================
@@ -2249,7 +2361,7 @@
         const password = document.getElementById('new-user-password').value;
         const role = document.getElementById('new-user-role')?.value || 'operator';
 
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           store.app_users.push({ id: `u-${Date.now()}`, username, full_name, password, role, is_active: true });
         } else {
           const { error } = await supabase.from('app_users').insert([{ username, full_name, password, role, is_active: true }]);
@@ -2267,7 +2379,7 @@
 
     async function toggleUserStatus(id, currentActive) {
       try {
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           const u = store.app_users.find((x) => x.id === id);
           if (u) u.is_active = !currentActive;
         } else {
@@ -2284,7 +2396,7 @@
 
     async function deleteUser(id) {
       try {
-        if (IS_PREVIEW) {
+        if (IS_PREVIEW || !supabase) {
           store.app_users = store.app_users.filter((x) => x.id !== id);
         } else {
           const { error } = await supabase.from('app_users').delete().eq('id', id);
@@ -2460,6 +2572,21 @@
       document.getElementById('btn-collapse-all').addEventListener('click', () => {
         expandedPOs.clear();
         renderReconTable();
+      });
+
+      // Export PO terpilih & Select All PO
+      document.getElementById('btn-export-selected-po')?.addEventListener('click', exportSelectedPOsExcel);
+      document.getElementById('recon-select-all-po')?.addEventListener('change', (e) => {
+        const checked = e.target.checked;
+        document.querySelectorAll('.chk-select-po').forEach((chk) => {
+          const po = chk.dataset.poSelect;
+          chk.checked = checked;
+          if (checked) selectedPOs.add(po);
+          else selectedPOs.delete(po);
+        });
+        updateSelectedPoUI(
+          Array.from(document.querySelectorAll('.chk-select-po')).map((c) => c.dataset.poSelect)
+        );
       });
 
       // Upload actions
