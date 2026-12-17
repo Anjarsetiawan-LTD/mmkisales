@@ -14,6 +14,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="./config.js"></script>
 
   <!-- SheetJS (xlsx) for direct Excel/CSV parsing in browser -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -687,12 +688,13 @@
     // =========================================================================
     // 1. KONFIGURASI DEPLOYMENT & INISIALISASI SUPABASE
     // =========================================================================
-    const IS_PREVIEW = false; // Mode Produksi aktif (terhubung 100% ke Supabase)
-    const SUPABASE_URL = "URL_SUPABASE_ANDA";
-    const SUPABASE_ANON_KEY = "ANON_KEY_ANDA";
-    const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith('http'))
-      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    const cfg = window.RECON_CONFIG || {};
+const IS_PREVIEW = Boolean(cfg.IS_PREVIEW);
+const SUPABASE_URL = cfg.SUPABASE_URL || "";
+const SUPABASE_ANON_KEY = cfg.SUPABASE_ANON_KEY || "";
+const supabase = (!IS_PREVIEW && SUPABASE_URL.startsWith("http"))
+  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+  : null;
 
     // =========================================================================
     // 2. SERVICE WORKER DINAMIS (PWA 1 FILE)
