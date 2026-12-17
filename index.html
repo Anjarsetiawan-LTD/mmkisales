@@ -268,35 +268,64 @@
             </button>
           </div>
 
-          <!-- KPI Grid -->
-          <div class="grid grid-cols-2 lg:grid-cols-3 gap-4">
-            <div class="glass-card rounded-2xl p-5">
-              <div class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Recon</div>
+         <!-- KPI Grid (Clickable) -->
+          <div class="grid grid-cols-2 lg:grid-cols-3 gap-4" id="kpi-grid">
+            <div role="button" tabindex="0" data-kpi-issue="ALL"
+              class="kpi-card glass-card rounded-2xl p-5 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Recon</span>
+                <span class="text-[11px] font-semibold text-slate-400">Lihat &rarr;</span>
+              </div>
               <div id="kpi-total" class="text-3xl font-extrabold text-slate-900 mt-2">0</div>
               <div class="text-[11px] text-slate-400 mt-1">Baris hasil pencocokan</div>
             </div>
-            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500">
-              <div class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Match</div>
+
+            <div role="button" tabindex="0" data-kpi-issue="MATCH"
+              class="kpi-card glass-card rounded-2xl p-5 border-l-4 border-l-emerald-500 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-emerald-600 uppercase tracking-wider">Match</span>
+                <span class="text-[11px] font-semibold text-emerald-600/80">Lihat &rarr;</span>
+              </div>
               <div id="kpi-match" class="text-3xl font-extrabold text-emerald-600 mt-2">0</div>
-              <div class="text-[11px] text-slate-400 mt-1">PO, Part, Qty & Amount cocok</div>
+              <div class="text-[11px] text-slate-400 mt-1">PO, Part, Qty &amp; Amount cocok</div>
             </div>
-            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-amber-500">
-              <div class="text-xs font-semibold text-amber-600 uppercase tracking-wider">Selisih GR</div>
+
+            <div role="button" tabindex="0" data-kpi-issue="SELISIH_GR"
+              class="kpi-card glass-card rounded-2xl p-5 border-l-4 border-l-amber-500 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-amber-600 uppercase tracking-wider">Selisih GR</span>
+                <span class="text-[11px] font-semibold text-amber-600/80">Lihat &rarr;</span>
+              </div>
               <div id="kpi-selisih-gr" class="text-3xl font-extrabold text-amber-600 mt-2">0</div>
               <div class="text-[11px] text-slate-400 mt-1">Qty / Amount berbeda</div>
             </div>
-            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-sky-500">
-              <div class="text-xs font-semibold text-sky-600 uppercase tracking-wider">Selisih PO Intacs</div>
+
+            <div role="button" tabindex="0" data-kpi-issue="SELISIH_PO_INTACS"
+              class="kpi-card glass-card rounded-2xl p-5 border-l-4 border-l-sky-500 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-sky-600 uppercase tracking-wider">Selisih PO Intacs</span>
+                <span class="text-[11px] font-semibold text-sky-600/80">Lihat &rarr;</span>
+              </div>
               <div id="kpi-po-intacs" class="text-3xl font-extrabold text-sky-600 mt-2">0</div>
               <div class="text-[11px] text-slate-400 mt-1">Ada di INTACS, belum GR</div>
             </div>
-            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-indigo-500">
-              <div class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Selisih PO Invoice</div>
+
+            <div role="button" tabindex="0" data-kpi-issue="SELISIH_PO_INVOICE"
+              class="kpi-card glass-card rounded-2xl p-5 border-l-4 border-l-indigo-500 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Selisih PO Invoice</span>
+                <span class="text-[11px] font-semibold text-indigo-600/80">Lihat &rarr;</span>
+              </div>
               <div id="kpi-po-invoice" class="text-3xl font-extrabold text-indigo-600 mt-2">0</div>
               <div class="text-[11px] text-slate-400 mt-1">Ada GR, belum DO INTACS</div>
             </div>
-            <div class="glass-card rounded-2xl p-5 border-l-4 border-l-rose-500">
-              <div class="text-xs font-semibold text-rose-600 uppercase tracking-wider">Total Diff Amount</div>
+
+            <div role="button" tabindex="0" data-kpi-issue="ALL" data-kpi-diff="true"
+              class="kpi-card glass-card rounded-2xl p-5 border-l-4 border-l-rose-500 cursor-pointer select-none hover:-translate-y-0.5 active:scale-[0.99]">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-rose-600 uppercase tracking-wider">Total Diff Amount</span>
+                <span class="text-[11px] font-semibold text-rose-600/80">Lihat &rarr;</span>
+              </div>
               <div id="kpi-diff-amount" class="text-2xl sm:text-3xl font-extrabold text-rose-600 mt-2 truncate">0</div>
               <div class="text-[11px] text-slate-400 mt-1">Akumulasi selisih nominal</div>
             </div>
@@ -1597,6 +1626,35 @@
         tabAdmin.className = 'py-2.5 text-sm font-semibold rounded-xl transition-all text-slate-500 hover:text-slate-700';
         formOp.classList.remove('is-hidden');
         formAdmin.classList.add('is-hidden');
+      });
+      // Klik KPI Card -> pindah ke Data Recon & set filter otomatis
+      document.querySelectorAll('.kpi-card').forEach((card) => {
+        const triggerKpi = () => {
+          const issue = card.dataset.kpiIssue || 'ALL';
+          const isDiff = card.dataset.kpiDiff === 'true';
+          const filterIssueEl = document.getElementById('recon-filter-issue');
+          const filterStatusEl = document.getElementById('recon-filter-status');
+          const searchEl = document.getElementById('recon-search');
+
+          if (filterIssueEl) filterIssueEl.value = issue;
+          if (filterStatusEl) filterStatusEl.value = 'ALL';
+          if (searchEl) searchEl.value = '';
+
+          switchPage('recon');
+          if (isDiff) {
+            showToast('Menampilkan Data Recon untuk memeriksa selisih nominal.', 'info');
+          } else if (issue !== 'ALL') {
+            showToast(`Filter Data Recon: ${issue}`, 'info');
+          }
+        };
+
+        card.addEventListener('click', triggerKpi);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            triggerKpi();
+          }
+        });
       });
 
       // Admin Login Submit (Cek ke tabel app_users)
