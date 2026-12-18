@@ -1208,8 +1208,62 @@
     }
 
     // =========================================================================
-    // 7. SCAN MATCH EVALUATION
+    // FILE SCAN (GEMINI ONLY, PER HALAMAN/DO TANPA AGREGASI, MATCH KE RECON)
     // =========================================================================
+    const fileScanNorm = (v) => String(v ?? '').trim().toUpperCase();
+    const fileScanNum = (v) => {
+      const n = parseFloat(String(v ?? '').replace(/,/g, ''));
+      return Number.isNaN(n) ? null : n;
+    };
+
+    function buildReconItemMap() {
+      const map = new Map();
+      const rows = Array.isArray(store?.recon_results) ? store.recon_results : [];
+      for (const r of rows) {
+        const po = fileScanNorm(r.po_no);
+        const part = fileScanNorm(r.part_no);
+        if (!po || !part) continue;
+        map.set(`${po}::${part}`, r);
+      }
+      return map;
+    }
+
+    function matchScanRowDirect(poNo, item, reconMap) {
+      const po = fileScanNorm(poNo || item.order_ref || item.po_no);
+      const part = fileScanNorm(item.part_no);
+      const qtyScan = fileScanNum(item.qty);
+      const recon = reconMap.get(`${po}::${part}`);
+
+      if (!recon || qtyScan === null) {
+        return {
+          status: 'NO_RECON',
+          rowClass: 'bg-slate-50',
+          qtyClass: 'text-slate-600',
+          badge: 'Belum di Recon',
+          refText: '-'
+        };
+      }
+
+      const qtyIntacs = Number(recon.intacs_qty ?? recon.qty_intacs ?? 0);
+      const qtyGr = Number(recon.gr_qty ?? recon.invoice_qty ?? recon.qty_gr ?? 0);
+      const isMatch = qtyScan === qtyIntacs && qtyScan === qtyGr;
+
+      return isMatch
+        ? {
+            status: 'MATCH',
+            rowClass: 'bg-emerald-50/40',
+            qtyClass: 'text-emerald-700 font-bold',
+            badge: 'Match',
+            refText: `INTACS ${qtyIntacs} / GR ${qtyGr}`
+          }
+        : {
+            status: 'DIFF',
+            rowClass: 'bg-rose-50',
+            qtyClass: 'text-rose-700 bg-rose-100 font-bold rounded px-2 py-0.5',
+            badge: 'Selisih',
+            refText: `INTACS ${qtyIntacs} / GR ${qtyGr}`
+          };
+    }
     function evaluateScanMatchForPo(poNo, scanRecord) {
       if (!scanRecord) return null;
       const pagesList = Array.isArray(scanRecord.matches) ? scanRecord.matches : [];
@@ -1223,7 +1277,6 @@
 
       const reconDos = new Set(poRows.map((r) => String(r.do_no || '').trim().toUpperCase()).filter(Boolean));
       const reconParts = new Set(poRows.map((r) => String(r.part_no || '').trim().toUpperCase()).filter(Boolean));
-
       const scanDos = (scanRecord.dos || []).map((d) => String(d).trim().toUpperCase());
       const scanParts = (scanRecord.parts || []).map((p) => String(p).trim().toUpperCase());
 
@@ -1238,6 +1291,27 @@
           ? 'Data scan (PO/DO/Part) sesuai dengan data rekonsiliasi.'
           : 'PO ada di scan, namun DO atau Part No perlu dicek kembali.'
       };
+    }
+
+    async function extractFileScanPageGemini(blob, prompt) {
+      const imageBase64 = await vtovBlobToBase64(blob);
+      const res = await fetch('/api/vtov-scan', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64,
+          mimeType: 'image/jpeg',
+          prompt
+        })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `Gemini gagal (HTTP ${res.status})`);
+      }
+
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      return JSON.parse(rawText.replace(/```json|```/gi, '').trim());
     }
 
     // =========================================================================
@@ -1725,81 +1799,60 @@
     }
 
     // =========================================================================
-    // 9. OCR SCAN ENGINE (PDF.JS + TESSERACT.JS PER HALAMAN -> SUPABASE)
     // =========================================================================
+    // 9. FILE SCAN ENGINE (PDF.JS + GEMINI PER HALAMAN -> MATCH RECON -> SUPABASE)
+    // =========================================================================
+    function canvasToJpegBlob(canvas, quality = 0.88) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(
+          (blob) => (blob ? resolve(blob) : reject(new Error('Gagal mengonversi halaman ke JPEG.'))),
+          'image/jpeg',
+          quality
+        );
+      });
+    }
+
     async function extractPagesFromScanFile(file, onPageProgress) {
       const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
       const pageItems = [];
 
       if (!isPdf) {
-        const res = await Tesseract.recognize(file, 'eng', {
-          logger: (m) => {
-            if (m.status === 'recognizing text' && onPageProgress) {
-              onPageProgress(1, 1, Math.round((m.progress || 0) * 100));
-            }
-          }
-        });
-        pageItems.push({ page: 1, text: res.data?.text || '' });
+        const blob = await vtovShrink(file);
+        if (onPageProgress) onPageProgress(1, 1, 50);
+        const parsed = await extractFileScanPageGemini(blob, VTOV_PROMPT);
+        if (onPageProgress) onPageProgress(1, 1, 100);
+        pageItems.push({ page: 1, parsed });
         return pageItems;
       }
 
-      if (window.pdfjsLib) {
-        pdfjsLib.GlobalWorkerOptions.workerSrc =
-          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-      }
+     if (window.pdfjsLib) {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
 
       const buffer = await file.arrayBuffer();
-      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
 
       for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
         const page = await pdf.getPage(pageNum);
-        const viewport = page.getViewport({ scale: 2.0 });
+        const v0 = page.getViewport({ scale: 1 });
+        const scale = Math.min(2.5, 2200 / Math.max(v0.width, v0.height));
+        const viewport = page.getViewport({ scale });
         const canvas = document.createElement('canvas');
-        const ctx = canvas.getContext('2d');
-        canvas.width = viewport.width;
-        canvas.height = viewport.height;
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
 
-        await page.render({ canvasContext: ctx, viewport }).promise;
+        await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise;
+        const blob = await canvasToJpegBlob(canvas, 0.88);
 
-        const ocr = await Tesseract.recognize(canvas, 'eng', {
-          logger: (m) => {
-            if (m.status === 'recognizing text' && onPageProgress) {
-              onPageProgress(pageNum, pdf.numPages, Math.round((m.progress || 0) * 100));
-            }
-          }
-        });
+        if (onPageProgress) onPageProgress(pageNum, pdf.numPages, 40);
+        const parsed = await extractFileScanPageGemini(blob, VTOV_PROMPT);
+        if (onPageProgress) onPageProgress(pageNum, pdf.numPages, 100);
 
-        pageItems.push({ page: pageNum, text: ocr.data?.text || '' });
+        pageItems.push({ page: pageNum, parsed });
       }
 
       return pageItems;
-    }
-
-    function parsePageEntities(text, knownPoList = []) {
-      const upper = String(text || '').toUpperCase();
-      const poSet = new Set();
-
-      const labeledPos = upper.match(/(?:PO\s*(?:NUMBER|NO\.?)?|ORDER\s*REF)\s*[:\-]?\s*([A-Z0-9]{6,15})/g) || [];
-      labeledPos.forEach((m) => {
-        const val = m.replace(/^(?:PO\s*(?:NUMBER|NO\.?)?|ORDER\s*REF)\s*[:\-]?\s*/, '').trim();
-        if (val) poSet.add(val);
-      });
-
-      const digits = upper.match(/\b\d{8,12}\b/g) || [];
-      digits.forEach((d) => poSet.add(d));
-
-      const knownMap = new Map(
-        knownPoList
-          .map((p) => [String(p || '').trim().toUpperCase(), String(p || '').trim()])
-          .filter(([k]) => Boolean(k))
-      );
-
-      const matchedPos = [...poSet].filter((code) => knownMap.has(code)).map((code) => knownMap.get(code));
-      const finalPos = matchedPos.length ? matchedPos : [...poSet];
-      const dos = [...new Set(upper.match(/\bD[O0]\d{3,4}[-\s]*\d{5,10}\b/g) || [])];
-      const parts = [...new Set(upper.match(/\b\d{4,5}[A-Z]\d{3}[A-Z0-9]*\b/g) || [])];
-
-      return { pos: finalPos, dos, parts };
     }
 
     function openScanModalForPo(poNo) {
@@ -1808,8 +1861,10 @@
 
       activeScanPoForModal = poNo;
       const evalInfo = evaluateScanMatchForPo(poNo, rec);
+      const reconMap = buildReconItemMap();
+
       const pageSummary = (rec.matches || [])
-        .map((m) => `<span class="inline-block px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold mr-1 mb-1">${m.fileName} — Hal. ${m.page}</span>`)
+        .map((m) => `<span class="inline-block px-2 py-0.5 rounded bg-white border border-slate-200 text-[11px] font-semibold mr-1 mb-1">${m.fileName} — Hal. ${m.page}${m.doNo ? ` (DO ${m.doNo})` : ''}</span>`)
         .join('') || `<span>${rec.fileName}</span>`;
 
       document.getElementById('view-scan-title').textContent = `Hasil Scan PO: ${poNo}`;
@@ -1822,7 +1877,57 @@
         <div><span class="text-slate-500">DO Terbaca:</span> <strong class="text-slate-900">${(rec.dos || []).join(', ') || '-'}</strong></div>
         <div><span class="text-slate-500">Part No Terbaca:</span> <strong class="text-slate-800">${(rec.parts || []).join(', ') || '-'}</strong></div>
       `;
-      document.getElementById('view-scan-text').textContent = rec.rawText || '(Teks kosong)';
+
+      const textEl = document.getElementById('view-scan-text');
+      const items = Array.isArray(rec.items) ? rec.items : [];
+      let tableWrap = document.getElementById('view-scan-items-table');
+
+      if (!tableWrap && textEl?.parentElement) {
+        tableWrap = document.createElement('div');
+        tableWrap.id = 'view-scan-items-table';
+        tableWrap.className = 'overflow-x-auto custom-scroll border border-slate-200 rounded-2xl bg-white mb-3';
+        textEl.parentElement.insertBefore(tableWrap, textEl);
+      }
+
+      if (tableWrap) {
+        if (!items.length) {
+          tableWrap.innerHTML = `<div class="p-3 text-xs text-slate-400">Belum ada detail item per halaman/DO tersimpan.</div>`;
+        } else {
+          const rowsHtml = items.map((it) => {
+            const m = matchScanRowDirect(poNo, it, reconMap);
+            return `
+              <tr class="${m.rowClass} border-b border-slate-100 last:border-b-0">
+                <td class="px-3 py-2 whitespace-nowrap text-slate-600">${it.fileName || '-'} (Hal. ${it.page || '-'})</td>
+                <td class="px-3 py-2 whitespace-nowrap font-semibold text-slate-800">${it.do_no || '-'}</td>
+                <td class="px-3 py-2 whitespace-nowrap font-bold text-slate-900">${it.part_no || '-'}</td>
+                <td class="px-3 py-2 text-slate-700">${it.part_name || '-'}</td>
+                <td class="px-3 py-2 text-right whitespace-nowrap"><span class="${m.qtyClass}">${it.qty ?? '-'}</span></td>
+                <td class="px-3 py-2 whitespace-nowrap text-slate-600">${m.refText}</td>
+                <td class="px-3 py-2 whitespace-nowrap font-bold text-[10px]">${m.badge}</td>
+              </tr>
+            `;
+          }).join('');
+
+          tableWrap.innerHTML = `
+            <table class="w-full text-left border-collapse text-xs min-w-[680px]">
+              <thead>
+                <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold text-slate-500 uppercase">
+                  <th class="px-3 py-2">File / Hal</th>
+                  <th class="px-3 py-2">No. DO</th>
+                  <th class="px-3 py-2">Part No</th>
+                  <th class="px-3 py-2">Part Name</th>
+                  <th class="px-3 py-2 text-right">Qty Scan</th>
+                  <th class="px-3 py-2">Ref Recon</th>
+                  <th class="px-3 py-2">Status</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          `;
+        }
+      }
+
+      textEl.textContent = rec.rawText || '(Ringkasan kosong)';
       document.getElementById('modal-view-scan').classList.remove('is-hidden');
     }
 
@@ -1846,74 +1951,106 @@
         logEl.classList.remove('is-hidden');
         logEl.textContent = '';
 
-        const knownPos = [
-          ...store.recon_results.map((r) => r.po_no),
-          ...store.intacs_records.map((r) => r.po_no),
-          ...store.invoice_records.map((r) => r.po_no)
-        ];
-
+        const reconMap = buildReconItemMap();
         const nowStr = new Date().toLocaleString('id-ID');
         const touchedPoSet = new Set();
 
         for (let fIdx = 0; fIdx < files.length; fIdx++) {
           const file = files[fIdx];
-          logEl.textContent += `Membaca file ${fIdx + 1}/${files.length}: ${file.name}...\n`;
+          logEl.textContent += `Membaca file ${fIdx + 1}/${files.length}: ${file.name} (Gemini)...\n`;
 
-          const pageItems = await extractPagesFromScanFile(file, (pg, totalPg, pgPct) => {
-            const overallPct = Math.round(((fIdx + ((pg - 1 + pgPct / 100) / Math.max(1, totalPg))) / files.length) * 100);
-            bar.style.width = `${overallPct}%`;
-            pctEl.textContent = `${overallPct}%`;
-            statusEl.textContent = `File ${fIdx + 1}/${files.length} (${file.name}) • Hal. ${pg}/${totalPg} (${pgPct}%)`;
-          });
+          let pageItems = [];
+          try {
+            pageItems = await extractPagesFromScanFile(file, (pg, totalPg, pgPct) => {
+              const overallPct = Math.round(((fIdx + ((pg - 1 + pgPct / 100) / Math.max(1, totalPg))) / files.length) * 100);
+              bar.style.width = `${overallPct}%`;
+              pctEl.textContent = `${overallPct}%`;
+              statusEl.textContent = `File ${fIdx + 1}/${files.length} (${file.name}) • Hal. ${pg}/${totalPg} (${pgPct}%)`;
+            });
+          } catch (err) {
+            logEl.textContent += `GAGAL ${file.name}: ${err.message}\n`;
+            continue;
+          }
 
           for (const pItem of pageItems) {
-            const parsed = parsePageEntities(pItem.text, knownPos);
-            parsed.pos.forEach((po) => {
-              const cleanPo = String(po).trim();
-              if (!cleanPo) return;
-              touchedPoSet.add(cleanPo);
+            const parsed = pItem.parsed || {};
+            const header = parsed.header || {};
+            const items = Array.isArray(parsed.items) ? parsed.items : [];
+            const doNo = String(header.do_no || '').trim();
+            const poNo = String(header.order_ref || '').trim();
 
-              const existing = store.po_scans[cleanPo] || {
+            if (!poNo && !items.length) {
+              logEl.textContent += `  - ${file.name} Hal. ${pItem.page}: bukan DO / kosong, dilewati.\n`;
+              continue;
+            }
+
+            const targetPo = poNo || 'UNKNOWN_PO';
+            touchedPoSet.add(targetPo);
+
+            const existing = store.po_scans[targetPo] || {
+              fileName: file.name,
+              scannedAt: nowStr,
+              pos: [],
+              dos: [],
+              parts: [],
+              matches: [],
+              items: [],
+              rawText: ''
+            };
+
+            const nextDos = doNo ? [...new Set([...(existing.dos || []), doNo])] : (existing.dos || []);
+            const pagePartNos = items.map((it) => String(it.part_no || '').trim()).filter(Boolean);
+            const nextParts = [...new Set([...(existing.parts || []), ...pagePartNos])];
+
+            const matches = Array.isArray(existing.matches) ? [...existing.matches] : [];
+            if (!matches.some((m) => m.fileName === file.name && m.page === pItem.page && m.doNo === doNo)) {
+              matches.push({
                 fileName: file.name,
-                scannedAt: nowStr,
-                pos: [],
-                dos: [],
-                parts: [],
-                matches: [],
-                rawText: ''
-              };
+                page: pItem.page,
+                doNo,
+                dos: doNo ? [doNo] : [],
+                parts: pagePartNos
+              });
+            }
 
-              const mergedPos = [...new Set([...(existing.pos || []), ...parsed.pos])];
-              const mergedDos = [...new Set([...(existing.dos || []), ...parsed.dos])];
-              const mergedParts = [...new Set([...(existing.parts || []), ...parsed.parts])];
-              const matches = Array.isArray(existing.matches) ? [...existing.matches] : [];
-
-              const alreadyMarked = matches.some((m) => m.fileName === file.name && m.page === pItem.page);
-              if (!alreadyMarked) {
-                matches.push({
-                  fileName: file.name,
-                  page: pItem.page,
-                  dos: parsed.dos,
-                  parts: parsed.parts
-                });
-              }
-
-              const pageHeader = `[${file.name} — Halaman ${pItem.page}]`;
-              const pageBlock = `${pageHeader}\n${pItem.text.trim()}`;
-              const combinedText = existing.rawText
-                ? (existing.rawText.includes(pageHeader) ? existing.rawText : `${existing.rawText}\n\n${pageBlock}`)
-                : pageBlock;
-
-              store.po_scans[cleanPo] = {
+            // Simpan baris per halaman/DO apa adanya (tanpa agregasi qty) + hasil match ke Recon
+            const existingItems = Array.isArray(existing.items) ? [...existing.items] : [];
+            const taggedItems = items.map((it) => {
+              const row = {
                 fileName: file.name,
-                scannedAt: nowStr,
-                pos: mergedPos,
-                dos: mergedDos,
-                parts: mergedParts,
-                matches,
-                rawText: combinedText
+                page: pItem.page,
+                do_no: doNo,
+                order_ref: targetPo,
+                part_name: String(it.part_name || '').trim(),
+                part_no: String(it.part_no || '').trim(),
+                qty: it.qty
               };
+              const match = matchScanRowDirect(targetPo, row, reconMap);
+              return { ...row, match };
             });
+
+            const pageSummaryText = taggedItems.length
+              ? taggedItems
+                  .map((r) => `  • ${r.part_no || '-'} | ${r.part_name || '-'} | Qty: ${r.qty ?? '-'} | [${r.match.badge}]`)
+                  .join('\n')
+              : '  (Tidak ada baris item)';
+
+            const pageHeader = `[${file.name} — Hal. ${pItem.page} | DO: ${doNo || '-'} | PO: ${targetPo}]`;
+            const pageBlock = `${pageHeader}\n${pageSummaryText}`;
+            const combinedText = existing.rawText
+              ? (existing.rawText.includes(pageHeader) ? existing.rawText : `${existing.rawText}\n\n${pageBlock}`)
+              : pageBlock;
+
+            store.po_scans[targetPo] = {
+              fileName: file.name,
+              scannedAt: nowStr,
+              pos: [...new Set([...(existing.pos || []), targetPo])],
+              dos: nextDos,
+              parts: nextParts,
+              matches,
+              items: existingItems.concat(taggedItems),
+              rawText: combinedText
+            };
           }
 
           logEl.textContent += `Selesai: ${file.name} (${pageItems.length} halaman).\n`;
