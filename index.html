@@ -71,6 +71,13 @@
       .app-main { padding-bottom: 2rem; margin-left: 16rem; }
     }
 
+    /* Style khusus Drag & Drop SCAN V TO V */
+    #vtov-drop.over {
+      border-color: #0284c7;
+      background: rgba(14, 165, 233, 0.06);
+      color: #0284c7;
+    }
+
     @keyframes toastIn {
       from { opacity: 0; transform: translateY(-10px) scale(0.96); }
       to { opacity: 1; transform: translateY(0) scale(1); }
@@ -176,6 +183,10 @@
           <button type="button" data-page="scans" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
             File Scan
+          </button>
+          <button type="button" data-page="scanvtov" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            SCAN V TO V
           </button>
           <button type="button" data-page="report" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition text-left text-slate-600 hover:bg-slate-100">
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -553,6 +564,69 @@
           </div>
         </section>
 
+        <!-- ==================== PAGE: SCAN V TO V (DO -> EXCEL) ==================== -->
+        <section id="page-scanvtov" class="is-hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900 tracking-tight">SCAN V TO V — Delivery Order → Excel</h2>
+              <p class="text-sm text-slate-500">Upload PDF atau foto/scan DO (JPG, PNG, WEBP). Hanya bagian <span class="font-semibold text-slate-700">Delivery Order</span> yang diambil, tiap DO ditampilkan terpisah, bisa dikoreksi, lalu diekspor ke Excel.</p>
+            </div>
+          </div>
+
+          <!-- Pengaturan Mesin Pembaca (Gemini API Opsional / Fallback Tesseract) -->
+          <div class="glass-card rounded-2xl p-5 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
+              <div class="flex-1">
+                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gemini API Key <span class="text-slate-400 font-normal normal-case">(Opsional — akurasi jauh lebih tinggi; jika kosong otomatis pakai OCR Tesseract.js)</span></label>
+                <input type="password" id="vtov-api-key" placeholder="AIzaSy... (disimpan aman di browser ini)"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
+              </div>
+              <button type="button" id="vtov-save-key" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0">
+                Simpan Key
+              </button>
+            </div>
+          </div>
+
+          <!-- Area Upload & Progress -->
+          <div class="glass-card rounded-2xl p-6 space-y-4">
+            <div id="vtov-drop" class="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center cursor-pointer text-slate-500 hover:border-sky-500 hover:text-sky-600 transition">
+              Klik atau tarik file PDF atau gambar DO ke sini (boleh lebih dari satu)
+            </div>
+            <input id="vtov-file" type="file" accept="application/pdf,.pdf,image/*" multiple hidden />
+            <div id="vtov-files" class="text-xs text-slate-500 font-medium"></div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="vtov-go" disabled
+                class="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-semibold shadow transition disabled:opacity-50 disabled:cursor-not-allowed">
+                Baca Dokumen
+              </button>
+              <button type="button" id="vtov-clr"
+                class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                Reset
+              </button>
+            </div>
+            <p id="vtov-st" class="text-xs text-slate-500 min-h-[18px]"></p>
+            <div id="vtov-pb" class="is-hidden w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+              <div id="vtov-pbf" class="h-full bg-gradient-to-r from-sky-500 to-indigo-600 rounded-full transition-all duration-200" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Ringkasan & Export -->
+          <div id="vtov-sum" class="is-hidden glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <strong id="vtov-cnt" class="text-sm font-bold text-slate-900"></strong>
+              <p class="text-xs text-slate-500 mt-0.5">File Excel berisi sheet <strong>"Semua DO"</strong> (gabungan, ada kolom No. DO) dan satu sheet per DO.</p>
+            </div>
+            <button type="button" id="vtov-xl"
+              class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition shrink-0">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              Export ke Excel (.xlsx)
+            </button>
+          </div>
+
+          <!-- Daftar Kartu per DO -->
+          <div id="vtov-docs" class="space-y-4"></div>
+        </section>
+
         <!-- ==================== PAGE: LAPORAN & EXPORT ==================== -->
         <section id="page-report" class="is-hidden space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -673,32 +747,36 @@
       </main>
 
       <!-- Mobile Floating Bottom Navigation Bar -->
-      <nav class="app-bottom-nav fixed bottom-3 left-3 right-3 glass-panel rounded-2xl px-1.5 py-2 justify-around items-center z-30 shadow-xl" id="mobile-nav">
-        <button type="button" data-page="dashboard" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-sky-600 bg-sky-50">
+      <nav class="app-bottom-nav fixed bottom-3 left-3 right-3 glass-panel rounded-2xl px-1.5 py-2 justify-around items-center z-30 shadow-xl overflow-x-auto" id="mobile-nav">
+        <button type="button" data-page="dashboard" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-sky-600 bg-sky-50 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
           Home
         </button>
-        <button type="button" data-page="recon" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+        <button type="button" data-page="recon" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"/></svg>
           Recon
         </button>
-        <button type="button" data-page="upload" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+        <button type="button" data-page="upload" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
           Upload
         </button>
-        <button type="button" data-page="scans" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+        <button type="button" data-page="scans" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
           Scan
         </button>
-        <button type="button" data-page="report" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+        <button type="button" data-page="scanvtov" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          V to V
+        </button>
+        <button type="button" data-page="report" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
           Laporan
         </button>
-        <button type="button" data-page="parts" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+        <button type="button" data-page="parts" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
           Part
         </button>
-        <button type="button" data-page="users" id="nav-users-mobile" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500">
+        <button type="button" data-page="users" id="nav-users-mobile" class="mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold text-slate-500 shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
           User
         </button>
@@ -1031,7 +1109,7 @@
     // 5. NAVIGATION & UI SWITCHING
     // =========================================================================
     function switchPage(page) {
-      const pages = ['dashboard', 'recon', 'upload', 'scans', 'report', 'parts', 'users'];
+      const pages = ['dashboard', 'recon', 'upload', 'scans', 'scanvtov', 'report', 'parts', 'users'];
       if (page === 'users' && currentUser?.role !== 'admin') {
         showToast('Akses ditolak: hanya Admin yang dapat membuka Manajemen User.', 'warning');
         return;
@@ -1047,7 +1125,7 @@
 
       document.querySelectorAll('.mob-nav-item').forEach((btn) => {
         const active = btn.dataset.page === page;
-        btn.className = `mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold ${active ? 'text-sky-600 bg-sky-50' : 'text-slate-500'}`;
+        btn.className = `mob-nav-item flex flex-col items-center gap-0.5 px-2 py-1.5 rounded-xl text-[10px] font-semibold shrink-0 ${active ? 'text-sky-600 bg-sky-50' : 'text-slate-500'}`;
       });
 
       if (page === 'dashboard') renderDashboard();
@@ -1902,6 +1980,366 @@
     }
 
     // =========================================================================
+    // 9B. SCAN V TO V (DO -> EXCEL, GEMINI VISION API ATAU FALLBACK TESSERACT)
+    // =========================================================================
+    const VTOV_COLS = [["part_name", "Part Name"], ["part_no", "Part No"], ["qty", "Qty"]];
+    const VTOV_HF = [["do_no", "No. DO"], ["order_ref", "Order Ref (No PO)"]];
+    let vtovFiles = [];
+    let vtovDocs = [];
+
+    const VTOV_PROMPT = `Ini scan dokumen pengiriman. Ambil HANYA bagian "Delivery Order (DO)" (dokumen dari PT Kyoraku Blowmolding Indonesia). ABAIKAN sepenuhnya bagian "Delivery Note (MMKI)" dan "Goods Receipt" jika ada. Jika halaman ini tidak memuat Delivery Order, kembalikan items kosong dan header kosong. Baca tulisan dengan teliti dan kembalikan HANYA JSON valid tanpa teks lain, tanpa backtick, dengan bentuk:
+{"header":{"do_no":"","order_ref":""},
+"items":[{"part_name":"","part_no":"","qty":""}]}
+do_no diambil dari "No." di kanan atas (contoh D001-26120168). order_ref diambil dari "Order Ref" (contoh 2004628811).
+Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Part Name, Part No, Qty). Jangan masukkan baris dari Delivery Note. Jangan menebak: jika tulisan tidak terbaca, kosongkan field. Qty ditulis sebagai angka saja.`;
+
+    const vtovNum = (v) => {
+      const n = parseFloat(String(v == null ? "" : v).replace(/,/g, ""));
+      return isNaN(n) ? null : n;
+    };
+    const vtovIsPdf = (f) => /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name);
+    const vtovSt = (t, c) => {
+      const el = document.getElementById('vtov-st');
+      if (!el) return;
+      el.textContent = t;
+      el.className = 'text-xs min-h-[18px] ' + (c === 'e' ? 'text-rose-600 font-semibold' : c === 'o' ? 'text-emerald-600 font-semibold' : 'text-slate-500');
+    };
+    const vtovPg = (p) => {
+      const pb = document.getElementById('vtov-pb');
+      const pbf = document.getElementById('vtov-pbf');
+      if (pb) pb.classList.remove('is-hidden');
+      if (pbf) pbf.style.width = `${p}%`;
+    };
+
+    function vtovShowFiles() {
+      const filesEl = document.getElementById('vtov-files');
+      const goBtn = document.getElementById('vtov-go');
+      if (filesEl) filesEl.textContent = vtovFiles.map((f) => f.name).join(', ');
+      if (goBtn) goBtn.disabled = !vtovFiles.length;
+    }
+
+    function vtovAddFiles(list) {
+      for (const f of list) {
+        if (vtovIsPdf(f) || /^image\//.test(f.type)) vtovFiles.push(f);
+        else vtovSt(`File ${f.name} dilewati: hanya PDF atau gambar (JPG/PNG/WEBP).`, 'e');
+      }
+      vtovShowFiles();
+    }
+
+    async function vtovShrink(f) {
+      const url = URL.createObjectURL(f);
+      try {
+        const img = await new Promise((r, j) => {
+          const i = new Image();
+          i.onload = () => r(i);
+          i.onerror = j;
+          i.src = url;
+        });
+        const s = Math.min(1, 2200 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * s);
+        c.height = Math.round(img.height * s);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        return await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9));
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }
+
+    function vtovBlobToBase64(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onloadend = () => resolve(String(reader.result || '').split(',')[1] || '');
+        reader.onerror = reject;
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    async function vtovReadWithGemini(blob, apiKey) {
+      const base64 = await vtovBlobToBase64(blob);
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: VTOV_PROMPT },
+              { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+            ]
+          }],
+          generationConfig: { responseMimeType: 'application/json' }
+        })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleaned = rawText.replace(/```json|```/gi, '').trim();
+      return JSON.parse(cleaned);
+    }
+
+    async function vtovReadWithTesseract(blob) {
+      const ocr = await Tesseract.recognize(blob, 'eng');
+      const text = String(ocr.data?.text || '');
+      const upper = text.toUpperCase();
+      if (!/DELIVERY\s*ORDER|KYORAKU/.test(upper)) {
+        return { header: { do_no: '', order_ref: '' }, items: [] };
+      }
+      const doMatch = upper.match(/\bD[O0]\d{3,4}[-\s]*\d{5,10}\b/);
+      const poMatch = upper.match(/(?:ORDER\s*REF|PO\s*(?:NO|NUMBER)?)\s*[:\-]?\s*([A-Z0-9]{6,15})/);
+      const items = [];
+      const lines = text.split(/\r?\n/);
+      lines.forEach((line) => {
+        const partMatch = line.toUpperCase().match(/\b\d{4,5}[A-Z]\d{3}[A-Z0-9]*\b/);
+        if (partMatch) {
+          const partNo = partMatch[0];
+          const qtyMatch = line.match(/\b(\d{1,5})\s*(?:PCS|EA|UNIT|SET)?\s*$/i);
+          const qty = qtyMatch ? qtyMatch[1] : '';
+          const partName = line.replace(partNo, '').replace(/\b\d{1,5}\s*(?:PCS|EA|UNIT|SET)?\s*$/i, '').replace(/^\s*\d+\s*/, '').trim();
+          items.push({ part_name: partName, part_no: partNo, qty });
+        }
+      });
+      return {
+        header: {
+          do_no: doMatch ? doMatch[0].replace(/\s+/g, '') : '',
+          order_ref: poMatch ? poMatch[1] : ''
+        },
+        items
+      };
+    }
+
+    function vtovRender() {
+      const sumEl = document.getElementById('vtov-sum');
+      const cntEl = document.getElementById('vtov-cnt');
+      const box = document.getElementById('vtov-docs');
+      if (!sumEl || !cntEl || !box) return;
+
+      sumEl.classList.toggle('is-hidden', !vtovDocs.length);
+      const tot = vtovDocs.reduce((a, d) => a + d.rows.length, 0);
+      cntEl.textContent = `${vtovDocs.length} DO, ${tot} baris item`;
+      box.textContent = '';
+
+      vtovDocs.forEach((d, di) => {
+        const card = document.createElement('div');
+        card.className = 'glass-card rounded-2xl p-5 space-y-4';
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-start justify-between gap-2';
+        const left = document.createElement('div');
+        const ttl = document.createElement('strong');
+        ttl.className = 'text-sm font-bold text-slate-900';
+        ttl.textContent = `DO ${d.h.do_no || '(tanpa nomor)'}`;
+        const sub = document.createElement('div');
+        sub.className = 'text-xs text-slate-500 mt-0.5';
+        sub.textContent = d.source;
+        left.append(ttl, sub);
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition';
+        del.textContent = 'Hapus DO';
+        del.onclick = () => { vtovDocs.splice(di, 1); vtovRender(); };
+        top.append(left, del);
+        card.append(top);
+
+        const g = document.createElement('div');
+        g.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+        VTOV_HF.forEach(([k, l]) => {
+          const w = document.createElement('div');
+          const lb = document.createElement('label');
+          lb.className = 'block text-xs font-semibold text-slate-600 uppercase mb-1';
+          lb.textContent = l;
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.value = d.h[k] || '';
+          inp.className = 'w-full px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500';
+          inp.oninput = () => { d.h[k] = inp.value; };
+          w.append(lb, inp);
+          g.append(w);
+        });
+        card.append(g);
+
+        const wr = document.createElement('div');
+        wr.className = 'overflow-x-auto custom-scroll border border-slate-200 rounded-xl';
+        const tbl = document.createElement('table');
+        tbl.className = 'w-full text-left border-collapse min-w-[600px] text-xs';
+        const thead = document.createElement('thead');
+        const htr = document.createElement('tr');
+        htr.className = 'bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider';
+        VTOV_COLS.forEach(([, l]) => {
+          const th = document.createElement('th');
+          th.className = 'px-3 py-2.5';
+          th.textContent = l;
+          htr.append(th);
+        });
+        const thAct = document.createElement('th');
+        thAct.className = 'px-2 py-2.5 w-10';
+        htr.append(thAct);
+        thead.append(htr);
+
+        const tbody = document.createElement('tbody');
+        tbody.className = 'divide-y divide-slate-100 bg-white';
+        const qSumEl = document.createElement('span');
+        const updateSumQ = () => {
+          qSumEl.textContent = 'Total qty: ' + fmtNum(d.rows.reduce((a, r) => a + (vtovNum(r.qty) || 0), 0));
+        };
+
+        d.rows.forEach((r, ri) => {
+          const tr = document.createElement('tr');
+          VTOV_COLS.forEach(([k]) => {
+            const td = document.createElement('td');
+            td.className = 'px-1 py-1';
+            const inp = document.createElement('input');
+            inp.type = 'text';
+            inp.value = r[k] == null ? '' : r[k];
+            inp.className = 'w-full px-2 py-1.5 rounded-lg border border-transparent hover:border-slate-200 focus:border-sky-500 focus:outline-none bg-transparent text-xs';
+            inp.oninput = () => { r[k] = inp.value; if (k === 'qty') updateSumQ(); };
+            td.append(inp);
+            tr.append(td);
+          });
+          const tdDel = document.createElement('td');
+          tdDel.className = 'px-1 py-1 text-center';
+          const bDel = document.createElement('button');
+          bDel.type = 'button';
+          bDel.className = 'text-rose-600 hover:bg-rose-50 px-2 py-1 rounded-lg font-bold';
+          bDel.title = 'Hapus baris';
+          bDel.textContent = '✕';
+          bDel.onclick = () => { d.rows.splice(ri, 1); vtovRender(); };
+          tdDel.append(bDel);
+          tr.append(tdDel);
+          tbody.append(tr);
+        });
+        tbl.append(thead, tbody);
+        wr.append(tbl);
+        card.append(wr);
+
+        const ft = document.createElement('div');
+        ft.className = 'flex items-center justify-between gap-2';
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold transition';
+        addBtn.textContent = '+ Baris';
+        addBtn.onclick = () => { d.rows.push({}); vtovRender(); };
+        qSumEl.className = 'text-xs font-bold text-slate-700';
+        updateSumQ();
+        ft.append(addBtn, qSumEl);
+        card.append(ft);
+
+        box.append(card);
+      });
+    }
+
+    async function vtovRunScan() {
+      const goBtn = document.getElementById('vtov-go');
+      const apiKey = (document.getElementById('vtov-api-key')?.value || localStorage.getItem('vtov_gemini_key') || '').trim();
+      goBtn.disabled = true;
+      let skipped = 0;
+      vtovPg(0);
+
+      try {
+        const pages = [];
+        for (const f of vtovFiles) {
+          vtovPg(Math.round((vtovFiles.indexOf(f) / vtovFiles.length) * 20));
+          if (vtovIsPdf(f)) {
+            if (!window.pdfjsLib) throw new Error('Library PDF belum termuat.');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            vtovSt(`Membuka ${f.name}...`);
+            const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+            for (let p = 1; p <= pdf.numPages; p++) {
+              const pgObj = await pdf.getPage(p);
+              const v0 = pgObj.getViewport({ scale: 1 });
+              const vp = pgObj.getViewport({ scale: Math.min(3, 2200 / Math.max(v0.width, v0.height)) });
+              const c = document.createElement('canvas');
+              c.width = Math.round(vp.width);
+              c.height = Math.round(vp.height);
+              await pgObj.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              pages.push({
+                name: pdf.numPages > 1 ? `${f.name} (hal ${p})` : f.name,
+                blob: await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
+              });
+            }
+          } else {
+            pages.push({ name: f.name, blob: await vtovShrink(f) });
+          }
+        }
+
+        const engineLabel = apiKey ? 'Gemini AI' : 'Tesseract OCR';
+        for (let i = 0; i < pages.length; i++) {
+          vtovPg(20 + Math.round((i / pages.length) * 80));
+          vtovSt(`Membaca ${pages[i].name} (${i + 1}/${pages.length}) dengan ${engineLabel}...`);
+          const r = apiKey
+            ? await vtovReadWithGemini(pages[i].blob, apiKey)
+            : await vtovReadWithTesseract(pages[i].blob);
+          const h = {};
+          Object.entries(r.header || {}).forEach(([k, v]) => { if (v) h[k] = String(v); });
+          const items = (r.items || []).map((x) => ({ ...x }));
+          if (!items.length && !h.do_no) { skipped++; continue; }
+          const ex = h.do_no && vtovDocs.find((d) => d.h.do_no === h.do_no);
+          if (ex) { ex.rows.push(...items); ex.source += ', ' + pages[i].name; }
+          else vtovDocs.push({ h, rows: items, source: pages[i].name });
+          vtovRender();
+        }
+
+        vtovPg(100);
+        vtovSt(
+          `Selesai (${engineLabel}): ${vtovDocs.length} DO terbaca.` +
+          (skipped ? ` ${skipped} halaman dilewati (bukan Delivery Order).` : '') +
+          ' Periksa dan koreksi bila perlu.',
+          'o'
+        );
+        showToast(`SCAN V TO V selesai: ${vtovDocs.length} DO terbaca.`, 'success');
+        vtovFiles = [];
+        vtovShowFiles();
+      } catch (e) {
+        document.getElementById('vtov-pb')?.classList.add('is-hidden');
+        vtovSt('Gagal membaca: ' + ((e && e.message) || e), 'e');
+        showToast('Gagal membaca dokumen DO: ' + ((e && e.message) || e), 'error');
+      } finally {
+        goBtn.disabled = !vtovFiles.length;
+      }
+    }
+
+    function vtovExportExcel() {
+      if (!window.XLSX) {
+        vtovSt('Library Excel belum termuat.', 'e');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const cell = (r, k) => (k === 'qty' ? (vtovNum(r.qty) != null ? vtovNum(r.qty) : (r.qty || '')) : (r[k] == null ? '' : r[k]));
+      const all = [[...VTOV_HF.map((h) => h[1]), ...VTOV_COLS.map((c) => c[1])]];
+      vtovDocs.forEach((d) => d.rows.forEach((r) => all.push([...VTOV_HF.map(([k]) => d.h[k] || ''), ...VTOV_COLS.map(([k]) => cell(r, k))])));
+      const ws = XLSX.utils.aoa_to_sheet(all);
+      ws['!cols'] = [18, 20, 38, 18, 8].map((w) => ({ wch: w }));
+      XLSX.utils.book_append_sheet(wb, ws, 'Semua DO');
+
+      const used = new Set(['Semua DO']);
+      vtovDocs.forEach((d, i) => {
+        const n = (d.h.do_no || 'DO ' + (i + 1)).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 28);
+        let nm = n;
+        let c = 2;
+        while (used.has(nm)) nm = n.slice(0, 26) + '-' + c++;
+        used.add(nm);
+        const a = VTOV_HF.map(([k, l]) => [l, d.h[k] || '']);
+        a.push([]);
+        a.push(VTOV_COLS.map((col) => col[1]));
+        d.rows.forEach((r) => a.push(VTOV_COLS.map(([k]) => cell(r, k))));
+        a.push([]);
+        a.push(['', 'Total qty', d.rows.reduce((s, r) => s + (vtovNum(r.qty) || 0), 0)]);
+        const s2 = XLSX.utils.aoa_to_sheet(a);
+        s2['!cols'] = [20, 38, 18, 8].map((w) => ({ wch: w }));
+        XLSX.utils.book_append_sheet(wb, s2, nm);
+      });
+
+      const fileName = 'delivery-order-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+      XLSX.writeFile(wb, fileName);
+      vtovSt(`File Excel ${fileName} berhasil diunduh.`, 'o');
+      showToast('File Excel DO berhasil diunduh.', 'success');
+    }
+
+    // =========================================================================
     // 10. AUTOMATIC RECONCILIATION ENGINE (WITH PROGRESS BAR & CHUNKING)
     // =========================================================================
     function setReconProgress(pct, stepText, detailText = '') {
@@ -2270,7 +2708,8 @@
         'Catatan': r.notes || ''
       };
     }
-        function exportReportExcel() {
+
+    function exportReportExcel() {
       try {
         const allRows = store.recon_results || [];
         if (!allRows.length) return showToast('Belum ada data rekonsiliasi untuk diexport.', 'warning');
@@ -2296,68 +2735,68 @@
     }
 
     function exportSelectedPOsExcel() {
-  try {
-    if (!selectedPOs.size) {
-      return showToast('Pilih minimal 1 PO terlebih dahulu.', 'warning');
+      try {
+        if (!selectedPOs.size) {
+          return showToast('Pilih minimal 1 PO terlebih dahulu.', 'warning');
+        }
+
+        const detailRows = (store.recon_results || [])
+          .filter((r) => selectedPOs.has(String(r.po_no || '-').trim()))
+          .sort((a, b) =>
+            String(a.po_no || '').localeCompare(String(b.po_no || '')) ||
+            String(a.part_no || '').localeCompare(String(b.part_no || ''))
+          );
+
+        if (!detailRows.length) {
+          return showToast('Data untuk PO yang dipilih tidak ditemukan.', 'warning');
+        }
+
+        const header = [
+          'PO No', 'Part No', 'Part Name', 'DO No', 'GR No',
+          'Qty Intacs', 'Qty Portal/Invoice', 'Diff Qty',
+          'Amount Intacs', 'Amount Portal/Invoice', 'Diff Amount',
+          'Hasil', 'Status', 'Catatan'
+        ];
+
+        const sumOf = (items, key) => items.reduce((s, r) => s + (Number(r[key]) || 0), 0);
+
+        const aoa = [header];
+        detailRows.forEach((r) => {
+          aoa.push([
+            r.po_no || '', r.part_no || '', r.part_name || '', r.do_no || '', r.gr_no || '',
+            Number(r.qty_intacs) || 0, Number(r.qty_invoice) || 0, Number(r.diff_qty) || 0,
+            Number(r.amount_intacs) || 0, Number(r.amount_invoice) || 0, Number(r.diff_amount) || 0,
+            r.issue_type === 'MATCH' ? 'OK' : r.issue_type,
+            r.status || '', r.notes || ''
+          ]);
+        });
+
+        const poCount = new Set(detailRows.map((r) => String(r.po_no || '-').trim())).size;
+        aoa.push([
+          'GRAND TOTAL', `${poCount} PO / ${detailRows.length} part`, '', '', '',
+          sumOf(detailRows, 'qty_intacs'), sumOf(detailRows, 'qty_invoice'), sumOf(detailRows, 'diff_qty'),
+          sumOf(detailRows, 'amount_intacs'), sumOf(detailRows, 'amount_invoice'), sumOf(detailRows, 'diff_amount'),
+          '', '', ''
+        ]);
+
+        const wsDetail = XLSX.utils.aoa_to_sheet(aoa);
+        wsDetail['!cols'] = [
+          { wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 16 }, { wch: 16 },
+          { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 16 }, { wch: 20 }, { wch: 14 },
+          { wch: 20 }, { wch: 12 }, { wch: 30 }
+        ];
+        wsDetail['!autofilter'] = { ref: `A1:N${detailRows.length + 1}` };
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih');
+
+        const dateTag = new Date().toISOString().slice(0, 10);
+        XLSX.writeFile(wb, `Recon_MMKI_${selectedPOs.size}PO_${dateTag}.xlsx`);
+        showToast(`Berhasil export ${selectedPOs.size} PO (${detailRows.length} baris part).`, 'success');
+      } catch (err) {
+        showToast('Gagal export PO terpilih: ' + err.message, 'error');
+      }
     }
-
-    const detailRows = (store.recon_results || [])
-      .filter((r) => selectedPOs.has(String(r.po_no || '-').trim()))
-      .sort((a, b) =>
-        String(a.po_no || '').localeCompare(String(b.po_no || '')) ||
-        String(a.part_no || '').localeCompare(String(b.part_no || ''))
-      );
-
-    if (!detailRows.length) {
-      return showToast('Data untuk PO yang dipilih tidak ditemukan.', 'warning');
-    }
-
-    const header = [
-      'PO No', 'Part No', 'Part Name', 'DO No', 'GR No',
-      'Qty Intacs', 'Qty Portal/Invoice', 'Diff Qty',
-      'Amount Intacs', 'Amount Portal/Invoice', 'Diff Amount',
-      'Hasil', 'Status', 'Catatan'
-    ];
-
-    const sumOf = (items, key) => items.reduce((s, r) => s + (Number(r[key]) || 0), 0);
-
-    const aoa = [header];
-    detailRows.forEach((r) => {
-      aoa.push([
-        r.po_no || '', r.part_no || '', r.part_name || '', r.do_no || '', r.gr_no || '',
-        Number(r.qty_intacs) || 0, Number(r.qty_invoice) || 0, Number(r.diff_qty) || 0,
-        Number(r.amount_intacs) || 0, Number(r.amount_invoice) || 0, Number(r.diff_amount) || 0,
-        r.issue_type === 'MATCH' ? 'OK' : r.issue_type,
-        r.status || '', r.notes || ''
-      ]);
-    });
-
-    const poCount = new Set(detailRows.map((r) => String(r.po_no || '-').trim())).size;
-    aoa.push([
-      'GRAND TOTAL', `${poCount} PO / ${detailRows.length} part`, '', '', '',
-      sumOf(detailRows, 'qty_intacs'), sumOf(detailRows, 'qty_invoice'), sumOf(detailRows, 'diff_qty'),
-      sumOf(detailRows, 'amount_intacs'), sumOf(detailRows, 'amount_invoice'), sumOf(detailRows, 'diff_amount'),
-      '', '', ''
-    ]);
-
-    const wsDetail = XLSX.utils.aoa_to_sheet(aoa);
-    wsDetail['!cols'] = [
-      { wch: 14 }, { wch: 18 }, { wch: 30 }, { wch: 16 }, { wch: 16 },
-      { wch: 12 }, { wch: 18 }, { wch: 10 }, { wch: 16 }, { wch: 20 }, { wch: 14 },
-      { wch: 20 }, { wch: 12 }, { wch: 30 }
-    ];
-    wsDetail['!autofilter'] = { ref: `A1:N${detailRows.length + 1}` };
-
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, wsDetail, 'Detail_Part_Terpilih');
-
-    const dateTag = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `Recon_MMKI_${selectedPOs.size}PO_${dateTag}.xlsx`);
-    showToast(`Berhasil export ${selectedPOs.size} PO (${detailRows.length} baris part).`, 'success');
-  } catch (err) {
-    showToast('Gagal export PO terpilih: ' + err.message, 'error');
-  }
-}
 
     // =========================================================================
     // 13. USER MANAGEMENT (ADMIN ONLY)
@@ -2617,6 +3056,36 @@
         }
         document.getElementById('modal-view-scan').classList.add('is-hidden');
       });
+
+      // SCAN V TO V events
+      const vtovKeyInput = document.getElementById('vtov-api-key');
+      if (vtovKeyInput) vtovKeyInput.value = localStorage.getItem('vtov_gemini_key') || '';
+      document.getElementById('vtov-save-key')?.addEventListener('click', () => {
+        const val = (vtovKeyInput?.value || '').trim();
+        if (val) localStorage.setItem('vtov_gemini_key', val);
+        else localStorage.removeItem('vtov_gemini_key');
+        showToast(val ? 'Gemini API Key tersimpan di browser.' : 'API Key dihapus (akan memakai Tesseract OCR).', 'success');
+      });
+
+      const vtovDrop = document.getElementById('vtov-drop');
+      const vtovFileInput = document.getElementById('vtov-file');
+      if (vtovDrop && vtovFileInput) {
+        vtovDrop.onclick = () => vtovFileInput.click();
+        vtovFileInput.onchange = (e) => { vtovAddFiles(e.target.files); e.target.value = ''; };
+        vtovDrop.ondragover = (e) => { e.preventDefault(); vtovDrop.classList.add('over'); };
+        vtovDrop.ondragleave = () => vtovDrop.classList.remove('over');
+        vtovDrop.ondrop = (e) => { e.preventDefault(); vtovDrop.classList.remove('over'); vtovAddFiles(e.dataTransfer.files); };
+      }
+      document.getElementById('vtov-clr')?.addEventListener('click', () => {
+        vtovFiles = [];
+        vtovDocs = [];
+        vtovShowFiles();
+        vtovRender();
+        vtovSt('');
+        document.getElementById('vtov-pb')?.classList.add('is-hidden');
+      });
+      document.getElementById('vtov-go')?.addEventListener('click', vtovRunScan);
+      document.getElementById('vtov-xl')?.addEventListener('click', vtovExportExcel);
 
       // Export Excel & Tab Laporan
       document.getElementById('btn-export-xlsx')?.addEventListener('click', exportReportExcel);
