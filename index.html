@@ -1955,7 +1955,7 @@
       }
     }
 
-    // =========================================================================
+   // =========================================================================
     // 9B. SCAN V TO V (DO -> EXCEL, GEMINI VISION API ATAU FALLBACK TESSERACT)
     // =========================================================================
     const VTOV_COLS = [["part_name", "Part Name"], ["part_no", "Part No"], ["qty", "Qty"]];
@@ -1986,7 +1986,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       if (pb) pb.classList.remove('is-hidden');
       if (pbf) pbf.style.width = `${p}%`;
     };
-    const vtovGetApiKey = () => String(window.RECON_CONFIG?.GEMINI_API_KEY || "").trim();
 
     function vtovShowFiles() {
       const filesEl = document.getElementById('vtov-files');
@@ -2032,27 +2031,27 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       });
     }
 
-   async function vtovReadWithGemini(blob) {
-  const imageBase64 = await vtovBlobToBase64(blob);
-  const res = await fetch("/api/vtov-scan", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      imageBase64,
-      mimeType: "image/jpeg",
-      prompt: VTOV_PROMPT
-    })
-  });
+    async function vtovReadWithGemini(blob) {
+      const imageBase64 = await vtovBlobToBase64(blob);
+      const res = await fetch("/api/vtov-scan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          imageBase64,
+          mimeType: "image/jpeg",
+          prompt: VTOV_PROMPT
+        })
+      });
 
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData?.error || `HTTP ${res.status}`);
-  }
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error || `HTTP ${res.status}`);
+      }
 
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  return JSON.parse(rawText.replace(/```json|```/gi, "").trim());
-}
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      return JSON.parse(rawText.replace(/```json|```/gi, "").trim());
+    }
 
     async function vtovReadWithTesseract(blob) {
       const ocr = await Tesseract.recognize(blob, 'eng');
@@ -2206,80 +2205,106 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
     }
 
     async function vtovRunScan() {
-  const goBtn = document.getElementById('vtov-go');
-  goBtn.disabled = true;
-  let skipped = 0;
-  vtovPg(0);
+      const goBtn = document.getElementById('vtov-go');
+      goBtn.disabled = true;
+      let skipped = 0;
+      let geminiCount = 0;
+      let ocrCount = 0;
+      vtovPg(0);
 
-  try {
-    const pages = [];
-    for (const f of vtovFiles) {
-      vtovPg(Math.round((vtovFiles.indexOf(f) / vtovFiles.length) * 20));
-      if (vtovIsPdf(f)) {
-        if (!window.pdfjsLib) throw new Error('Library PDF belum termuat.');
-        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-        vtovSt(`Membuka ${f.name}...`);
-        const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
-        for (let p = 1; p <= pdf.numPages; p++) {
-          const pgObj = await pdf.getPage(p);
-          const v0 = pgObj.getViewport({ scale: 1 });
-          const vp = pgObj.getViewport({ scale: Math.min(3, 2200 / Math.max(v0.width, v0.height)) });
-          const c = document.createElement('canvas');
-          c.width = Math.round(vp.width);
-          c.height = Math.round(vp.height);
-          await pgObj.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-          pages.push({
-            name: pdf.numPages > 1 ? `${f.name} (hal ${p})` : f.name,
-            blob: await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
-          });
-        }
-      } else {
-        pages.push({ name: f.name, blob: await vtovShrink(f) });
-      }
-    }
-
-    let engineLabel = 'Gemini AI';
-    for (let i = 0; i < pages.length; i++) {
-      vtovPg(20 + Math.round((i / pages.length) * 80));
-      vtovSt(`Membaca ${pages[i].name} (${i + 1}/${pages.length}) dengan ${engineLabel}...`);
-
-      let r;
       try {
-        r = await vtovReadWithGemini(pages[i].blob);
-      } catch (err) {
-        engineLabel = 'Tesseract OCR';
-        vtovSt(`Gemini gagal (${err.message}), beralih ke Tesseract OCR untuk ${pages[i].name}...`);
-        r = await vtovReadWithTesseract(pages[i].blob);
-      }
+        const pages = [];
+        for (const f of vtovFiles) {
+          vtovPg(Math.round((vtovFiles.indexOf(f) / vtovFiles.length) * 20));
+          if (vtovIsPdf(f)) {
+            if (!window.pdfjsLib) throw new Error('Library PDF belum termuat.');
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+            vtovSt(`Membuka ${f.name}...`);
+            const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
+            for (let p = 1; p <= pdf.numPages; p++) {
+              const pgObj = await pdf.getPage(p);
+              const v0 = pgObj.getViewport({ scale: 1 });
+              const vp = pgObj.getViewport({ scale: Math.min(3, 2200 / Math.max(v0.width, v0.height)) });
+              const c = document.createElement('canvas');
+              c.width = Math.round(vp.width);
+              c.height = Math.round(vp.height);
+              await pgObj.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+              pages.push({
+                name: pdf.numPages > 1 ? `${f.name} (hal ${p})` : f.name,
+                blob: await new Promise((r) => c.toBlob(r, 'image/jpeg', 0.9))
+              });
+            }
+          } else {
+            pages.push({ name: f.name, blob: await vtovShrink(f) });
+          }
+        }
 
-      const h = {};
-      Object.entries(r.header || {}).forEach(([k, v]) => { if (v) h[k] = String(v); });
-      const items = (r.items || []).map((x) => ({ ...x }));
-      if (!items.length && !h.do_no) { skipped++; continue; }
-      const ex = h.do_no && vtovDocs.find((d) => d.h.do_no === h.do_no);
-      if (ex) { ex.rows.push(...items); ex.source += ', ' + pages[i].name; }
-      else vtovDocs.push({ h, rows: items, source: pages[i].name });
-      vtovRender();
+        for (let i = 0; i < pages.length; i++) {
+          vtovPg(20 + Math.round((i / pages.length) * 80));
+          vtovSt(`Membaca ${pages[i].name} (${i + 1}/${pages.length}) dengan Gemini AI...`);
+
+          let r;
+          try {
+            r = await vtovReadWithGemini(pages[i].blob);
+            geminiCount++;
+          } catch (err) {
+            ocrCount++;
+            vtovSt(`Gemini gagal (${err.message}), beralih ke Tesseract OCR untuk ${pages[i].name}...`);
+            r = await vtovReadWithTesseract(pages[i].blob);
+          }
+
+          const h = {};
+          Object.entries(r.header || {}).forEach(([k, v]) => { if (v) h[k] = String(v); });
+          const items = (r.items || []).map((x) => ({ ...x }));
+          if (!items.length && !h.do_no) { skipped++; continue; }
+          const ex = h.do_no && vtovDocs.find((d) => d.h.do_no === h.do_no);
+          if (ex) { ex.rows.push(...items); ex.source += ', ' + pages[i].name; }
+          else vtovDocs.push({ h, rows: items, source: pages[i].name });
+          vtovRender();
+        }
+
+        const engineSummary = ocrCount && geminiCount
+          ? `Gemini ${geminiCount} hal, OCR ${ocrCount} hal`
+          : (ocrCount ? 'Tesseract OCR' : 'Gemini AI');
+
+        vtovPg(100);
+        vtovSt(
+          `Selesai (${engineSummary}): ${vtovDocs.length} DO terbaca.` +
+          (skipped ? ` ${skipped} halaman dilewati (bukan Delivery Order).` : '') +
+          ' Periksa dan koreksi bila perlu.',
+          'o'
+        );
+        showToast(`SCAN V TO V selesai: ${vtovDocs.length} DO terbaca.`, 'success');
+        vtovFiles = [];
+        vtovShowFiles();
+      } catch (e) {
+        document.getElementById('vtov-pb')?.classList.add('is-hidden');
+        vtovSt('Gagal membaca: ' + ((e && e.message) || e), 'e');
+        showToast('Gagal membaca dokumen DO: ' + ((e && e.message) || e), 'error');
+      } finally {
+        goBtn.disabled = !vtovFiles.length;
+      }
     }
 
-    vtovPg(100);
-    vtovSt(
-      `Selesai (${engineLabel}): ${vtovDocs.length} DO terbaca.` +
-      (skipped ? ` ${skipped} halaman dilewati (bukan Delivery Order).` : '') +
-      ' Periksa dan koreksi bila perlu.',
-      'o'
-    );
-    showToast(`SCAN V TO V selesai: ${vtovDocs.length} DO terbaca.`, 'success');
-    vtovFiles = [];
-    vtovShowFiles();
-  } catch (e) {
-    document.getElementById('vtov-pb')?.classList.add('is-hidden');
-    vtovSt('Gagal membaca: ' + ((e && e.message) || e), 'e');
-    showToast('Gagal membaca dokumen DO: ' + ((e && e.message) || e), 'error');
-  } finally {
-    goBtn.disabled = !vtovFiles.length;
-  }
-}
+    function vtovExportExcel() {
+      if (!window.XLSX) {
+        vtovSt('Library Excel belum termuat.', 'e');
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      const cell = (r, k) => (k === 'qty' ? (vtovNum(r.qty) != null ? vtovNum(r.qty) : (r.qty || '')) : (r[k] == null ? '' : r[k]));
+      const all = [[...VTOV_HF.map((h) => h[1]), ...VTOV_COLS.map((c) => c[1])]];
+      vtovDocs.forEach((d) => d.rows.forEach((r) => all.push([...VTOV_HF.map(([k]) => d.h[k] || ''), ...VTOV_COLS.map(([k]) => cell(r, k))])));
+      const ws = XLSX.utils.aoa_to_sheet(all);
+      ws['!cols'] = [18, 20, 38, 18, 8].map((w) => ({ wch: w }));
+      ws['!autofilter'] = { ref: `A1:E${Math.max(1, all.length)}` };
+      XLSX.utils.book_append_sheet(wb, ws, 'Semua DO');
+
+      const fileName = 'delivery-order-' + new Date().toISOString().slice(0, 10) + '.xlsx';
+      XLSX.writeFile(wb, fileName);
+      vtovSt(`File Excel ${fileName} berhasil diunduh (1 sheet: Semua DO).`, 'o');
+      showToast('File Excel DO berhasil diunduh.', 'success');
+    }
 
     // =========================================================================
     // 10. AUTOMATIC RECONCILIATION ENGINE (WITH PROGRESS BAR & CHUNKING)
