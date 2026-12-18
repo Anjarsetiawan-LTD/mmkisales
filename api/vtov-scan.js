@@ -1,3 +1,41 @@
+const MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-2.5-flash-lite",
+  "gemini-2.5-flash"
+];
+
+const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function callGeminiModel(model, payload, apiKey, timeoutMs = 25000) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey
+      },
+      body: JSON.stringify(payload),
+      signal: controller.signal
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch (err) {
+    const isTimeout = err?.name === "AbortError";
+    return {
+      ok: false,
+      status: isTimeout ? 504 : 500,
+      data: { error: { message: isTimeout ? "Gemini request timeout" : (err?.message || "Network error") } }
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({ error: "Method not allowed" });
@@ -16,41 +54,57 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: "Payload tidak lengkap: imageBase64 dan prompt wajib ada." });
     }
 
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-    const upstream = await fetch(url, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": apiKey
-      },
-      body: JSON.stringify({
-        contents: [
-          {
-            parts: [
-              { text: prompt },
-              {
-                inline_data: {
-                  mime_type: mimeType,
-                  data: imageBase64
-                }
+    const safeMime = /^image\/(jpeg|jpg|png|webp)$/i.test(mimeType) ? mimeType : "image/jpeg";
+    const payload = {
+      contents: [
+        {
+          parts: [
+            { text: prompt },
+            {
+              inline_data: {
+                mime_type: safeMime,
+                data: imageBase64
               }
-            ]
-          }
-        ],
-        generationConfig: {
-          responseMimeType: "application/json"
+            }
+          ]
         }
-      })
-    });
+      ],
+      generationConfig: {
+        responseMimeType: "application/json"
+      }
+    };
 
-    const data = await upstream.json();
-    if (!upstream.ok) {
-      return res.status(upstream.status).json({
-        error: data?.error?.message || `Gemini API error (${upstream.status})`
-      });
+    let lastStatus = 503;
+    let lastMessage = "Gemini API sedang sibuk (503).";
+
+    for (const model of MODELS) {
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const result = await callGeminiModel(model, payload, apiKey);
+        if (result.ok) {
+          return res.status(200).json({
+            ...result.data,
+            _meta: { model, attempts: attempt + 1 }
+          });
+        }
+
+        lastStatus = result.status;
+        lastMessage = result.data?.error?.message || `Gemini API error (${result.status})`;
+
+        if (!RETRYABLE_STATUS.has(result.status)) {
+          return res.status(result.status).json({ error: lastMessage, model });
+        }
+
+        if (attempt < 2) {
+          const jitter = Math.floor(Math.random() * 250);
+          await sleep(600 * (attempt + 1) + jitter);
+        }
+      }
     }
 
-    return res.status(200).json(data);
+    return res.status(lastStatus).json({
+      error: `${lastMessage} (sudah mencoba retry & fallback model)`,
+      modelsTried: MODELS
+    });
   } catch (err) {
     return res.status(500).json({ error: err?.message || "Internal server error" });
   }
