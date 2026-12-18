@@ -510,6 +510,11 @@
                 <p class="text-xs text-slate-500">Bisa pilih banyak file sekaligus (<code>.pdf</code>, <code>.jpg</code>, <code>.jpeg</code>, <code>.png</code>).</p>
               </div>
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+                <select id="scan-upload-mode"
+                  class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+                  <option value="replace">Replace Data Lama</option>
+                  <option value="append">Gabung dengan Data Lama</option>
+                </select>
                 <input type="file" id="files-po-scan-multi" accept=".pdf,image/*" multiple
                   class="block w-full sm:w-auto text-xs text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer" />
                 <button type="button" id="btn-process-scan-queue"
@@ -534,9 +539,15 @@
 
           <!-- Daftar PO & Halaman Hasil Scan -->
           <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
               <h3 class="text-sm font-bold text-slate-900">Indeks Hasil Scan per PO</h3>
-              <span id="scan-index-count" class="text-xs font-semibold text-slate-500">0 PO terscan</span>
+              <div class="flex items-center gap-2">
+                <span id="scan-index-count" class="text-xs font-semibold text-slate-500">0 PO terscan</span>
+                <button type="button" id="btn-clear-all-scans"
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold transition">
+                  Hapus Semua Scan
+                </button>
+              </div>
             </div>
             <div class="overflow-x-auto custom-scroll">
               <table class="w-full text-left border-collapse min-w-[760px]">
@@ -989,6 +1000,19 @@
       po_scans: {}
     };
 
+    function parseJsonArrayGuard(val) {
+      if (Array.isArray(val)) return val;
+      if (typeof val === 'string' && val.trim().startsWith('[')) {
+        try {
+          const parsed = JSON.parse(val);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (_) {
+          return [];
+        }
+      }
+      return [];
+    }
+
     function updateSelectedPoUI(visiblePoList = []) {
       const countEl = document.getElementById('selected-po-count');
       const exportBtn = document.getElementById('btn-export-selected-po');
@@ -1185,10 +1209,11 @@
             scanMap[String(s.po_no).trim()] = {
               fileName: s.file_name || '',
               scannedAt: s.scanned_at || '',
-              pos: Array.isArray(s.pos) ? s.pos : [],
-              dos: Array.isArray(s.dos) ? s.dos : [],
-              parts: Array.isArray(s.parts) ? s.parts : [],
-              matches: Array.isArray(s.matches) ? s.matches : [],
+              pos: parseJsonArrayGuard(s.pos),
+              dos: parseJsonArrayGuard(s.dos),
+              parts: parseJsonArrayGuard(s.parts),
+              matches: parseJsonArrayGuard(s.matches),
+              items: parseJsonArrayGuard(s.items),
               rawText: s.raw_text || ''
             };
           }
@@ -1264,6 +1289,7 @@
             refText: `INTACS ${qtyIntacs} / GR ${qtyGr}`
           };
     }
+
     function evaluateScanMatchForPo(poNo, scanRecord) {
       if (!scanRecord) return null;
       const pagesList = Array.isArray(scanRecord.matches) ? scanRecord.matches : [];
@@ -1799,7 +1825,6 @@
     }
 
     // =========================================================================
-    // =========================================================================
     // 9. FILE SCAN ENGINE (PDF.JS + GEMINI PER HALAMAN -> MATCH RECON -> SUPABASE)
     // =========================================================================
     function canvasToJpegBlob(canvas, quality = 0.88) {
@@ -1825,10 +1850,7 @@
         return pageItems;
       }
 
-     if (window.pdfjsLib) {
-  pdfjsLib.GlobalWorkerOptions.workerSrc =
-    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-}
+      if (!window.pdfjsLib) throw new Error('Library PDF belum termuat.');
 
       const buffer = await file.arrayBuffer();
       const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buffer) }).promise;
@@ -1879,7 +1901,7 @@
       `;
 
       const textEl = document.getElementById('view-scan-text');
-      const items = Array.isArray(rec.items) ? rec.items : [];
+      const items = parseJsonArrayGuard(rec.items);
       let tableWrap = document.getElementById('view-scan-items-table');
 
       if (!tableWrap && textEl?.parentElement) {
@@ -1951,6 +1973,12 @@
         logEl.classList.remove('is-hidden');
         logEl.textContent = '';
 
+        const uploadMode = document.getElementById('scan-upload-mode')?.value || 'replace';
+        if (uploadMode === 'replace') {
+          store.po_scans = {};
+          logEl.textContent += 'Mode Replace aktif: data scan lama akan diganti dengan file baru.\n';
+        }
+
         const reconMap = buildReconItemMap();
         const nowStr = new Date().toLocaleString('id-ID');
         const touchedPoSet = new Set();
@@ -2014,7 +2042,7 @@
             }
 
             // Simpan baris per halaman/DO apa adanya (tanpa agregasi qty) + hasil match ke Recon
-            const existingItems = Array.isArray(existing.items) ? [...existing.items] : [];
+            const existingItems = parseJsonArrayGuard(existing.items);
             const taggedItems = items.map((it) => {
               const row = {
                 fileName: file.name,
@@ -2066,6 +2094,7 @@
             dos: rec.dos,
             parts: rec.parts,
             matches: rec.matches,
+            items: Array.isArray(rec.items) ? rec.items : [],
             raw_text: rec.rawText,
             updated_at: new Date().toISOString()
           };
@@ -2073,7 +2102,18 @@
 
         if (!IS_PREVIEW && payloads.length) {
           if (!supabase) throw new Error('SUPABASE_URL & SUPABASE_ANON_KEY belum dikonfigurasi.');
-          const { error } = await supabase.from('po_scan_records').upsert(payloads, { onConflict: 'po_no' });
+
+          if (uploadMode === 'replace') {
+            const { error: delErr } = await supabase
+              .from('po_scan_records')
+              .delete()
+              .not('po_no', 'is', null);
+            if (delErr) throw delErr;
+          }
+
+          const { error } = await supabase
+            .from('po_scan_records')
+            .upsert(payloads, { onConflict: 'po_no' });
           if (error) throw error;
           await loadAllData();
         }
@@ -2092,7 +2132,26 @@
       }
     }
 
-   // =========================================================================
+    async function handleClearAllScans() {
+      if (!confirm('Hapus semua hasil scan PO yang tersimpan?')) return;
+      try {
+        if (!IS_PREVIEW && supabase) {
+          const { error } = await supabase
+            .from('po_scan_records')
+            .delete()
+            .not('po_no', 'is', null);
+          if (error) throw error;
+        }
+        store.po_scans = {};
+        renderScansTable();
+        renderReconTable();
+        showToast('Semua hasil scan berhasil dihapus.', 'success');
+      } catch (err) {
+        showToast('Gagal menghapus hasil scan: ' + err.message, 'error');
+      }
+    }
+
+    // =========================================================================
     // 9B. SCAN V TO V (DO -> EXCEL, GEMINI VISION API ATAU FALLBACK TESSERACT)
     // =========================================================================
     const VTOV_COLS = [["part_name", "Part Name"], ["part_no", "Part No"], ["qty", "Qty"]];
@@ -2355,7 +2414,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
           vtovPg(Math.round((vtovFiles.indexOf(f) / vtovFiles.length) * 20));
           if (vtovIsPdf(f)) {
             if (!window.pdfjsLib) throw new Error('Library PDF belum termuat.');
-            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
             vtovSt(`Membuka ${f.name}...`);
             const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
             for (let p = 1; p <= pdf.numPages; p++) {
@@ -2985,6 +3043,11 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
     // 15. INITIALIZATION & EVENT BINDINGS
     // =========================================================================
     function init() {
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
       const tabAdmin = document.getElementById('tab-admin');
       const tabOp = document.getElementById('tab-operator');
       const formAdmin = document.getElementById('form-login-admin');
@@ -3147,6 +3210,7 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
 
       // File Scan actions
       document.getElementById('btn-process-scan-queue')?.addEventListener('click', handleProcessScanQueue);
+      document.getElementById('btn-clear-all-scans')?.addEventListener('click', handleClearAllScans);
       document.getElementById('btn-close-view-scan')?.addEventListener('click', () => {
         document.getElementById('modal-view-scan').classList.add('is-hidden');
       });
