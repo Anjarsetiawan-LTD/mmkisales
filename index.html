@@ -21,16 +21,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-
-  <!-- Konfigurasi Supabase (Isi sesuai project Supabase Anda) -->
-  <script>
-    window.RECON_CONFIG = {
-      IS_PREVIEW: false, // Ubah ke true jika ingin mencoba UI tanpa koneksi Supabase
-      SUPABASE_URL: "https://mnqoywymhigwpakacdqa.supabase.co",
-      SUPABASE_ANON_KEY: "sb_publishable_PLHqLErAgSuMmLisMT4chg_HUeWsDT6"
-    };
-  </script>
-
+  <script src="/config.js"></script>
   <style>
     * { font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif; }
     body {
@@ -573,20 +564,6 @@
             </div>
           </div>
 
-          <!-- Pengaturan Mesin Pembaca (Gemini API Opsional / Fallback Tesseract) -->
-          <div class="glass-card rounded-2xl p-5 space-y-3">
-            <div class="flex flex-col sm:flex-row sm:items-end gap-3">
-              <div class="flex-1">
-                <label class="block text-xs font-semibold text-slate-600 uppercase mb-1">Gemini API Key <span class="text-slate-400 font-normal normal-case">(Opsional — akurasi jauh lebih tinggi; jika kosong otomatis pakai OCR Tesseract.js)</span></label>
-                <input type="password" id="vtov-api-key" placeholder="AIzaSy... (disimpan aman di browser ini)"
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500" />
-              </div>
-              <button type="button" id="vtov-save-key" class="px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition shrink-0">
-                Simpan Key
-              </button>
-            </div>
-          </div>
-
           <!-- Area Upload & Progress -->
           <div class="glass-card rounded-2xl p-6 space-y-4">
             <div id="vtov-drop" class="border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center cursor-pointer text-slate-500 hover:border-sky-500 hover:text-sky-600 transition">
@@ -614,7 +591,7 @@
           <div id="vtov-sum" class="is-hidden glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <strong id="vtov-cnt" class="text-sm font-bold text-slate-900"></strong>
-              <p class="text-xs text-slate-500 mt-0.5">File Excel berisi sheet <strong>"Semua DO"</strong> (gabungan, ada kolom No. DO) dan satu sheet per DO.</p>
+              <p class="text-xs text-slate-500 mt-0.5">File Excel berisi satu sheet <strong>"Semua DO"</strong> (gabungan seluruh DO, ada kolom No. DO &amp; Order Ref).</p>
             </div>
             <button type="button" id="vtov-xl"
               class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition shrink-0">
@@ -995,11 +972,11 @@
     // =========================================================================
     // 3. STATE APLIKASI
     // =========================================================================
-    let currentUser = null; // { name, role, username }
+    let currentUser = null;
     let expandedPOs = new Set();
     let selectedPOs = new Set();
     let activeScanPoForModal = '';
-    let activeReportTab = 'DIFF'; // 'DIFF' | 'OK' | 'ALL'
+    let activeReportTab = 'DIFF';
 
     const store = {
       intacs_records: [],
@@ -1294,7 +1271,6 @@
       document.getElementById('status-resolved-text').textContent = `${resCount} (${pct(resCount)}%)`;
       document.getElementById('status-resolved-bar').style.width = `${pct(resCount)}%`;
 
-      // Ringkasan Amount, VAT, dan Grand Total (All Upload vs MATCH)
       const invRows = store.invoice_records || [];
       const totalAmountUpload = invRows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
       const totalVatUpload = invRows.reduce((s, r) => s + (Number(r.vat) || 0), 0);
@@ -2010,6 +1986,7 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       if (pb) pb.classList.remove('is-hidden');
       if (pbf) pbf.style.width = `${p}%`;
     };
+    const vtovGetApiKey = () => String(window.RECON_CONFIG?.GEMINI_API_KEY || "").trim();
 
     function vtovShowFiles() {
       const filesEl = document.getElementById('vtov-files');
@@ -2056,32 +2033,32 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
     }
 
     async function vtovReadWithGemini(blob, apiKey) {
-  const base64 = await vtovBlobToBase64(blob);
-  const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
-  const res = await fetch(url, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "x-goog-api-key": apiKey
-    },
-    body: JSON.stringify({
-      contents: [{
-        parts: [
-          { text: VTOV_PROMPT },
-          { inline_data: { mime_type: "image/jpeg", data: base64 } }
-        ]
-      }],
-      generationConfig: { responseMimeType: "application/json" }
-    })
-  });
-  if (!res.ok) {
-    const errData = await res.json().catch(() => ({}));
-    throw new Error(errData?.error?.message || `HTTP ${res.status}`);
-  }
-  const data = await res.json();
-  const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
-  return JSON.parse(rawText.replace(/```json|```/gi, "").trim());
-}
+      const base64 = await vtovBlobToBase64(blob);
+      const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent";
+      const res = await fetch(url, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: VTOV_PROMPT },
+              { inline_data: { mime_type: "image/jpeg", data: base64 } }
+            ]
+          }],
+          generationConfig: { responseMimeType: "application/json" }
+        })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData?.error?.message || `HTTP ${res.status}`);
+      }
+      const data = await res.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+      return JSON.parse(rawText.replace(/```json|```/gi, "").trim());
+    }
 
     async function vtovReadWithTesseract(blob) {
       const ocr = await Tesseract.recognize(blob, 'eng');
@@ -2236,7 +2213,7 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
 
     async function vtovRunScan() {
       const goBtn = document.getElementById('vtov-go');
-      const apiKey = (document.getElementById('vtov-api-key')?.value || localStorage.getItem('vtov_gemini_key') || '').trim();
+      const apiKey = vtovGetApiKey();
       goBtn.disabled = true;
       let skipped = 0;
       vtovPg(0);
@@ -2315,29 +2292,12 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       vtovDocs.forEach((d) => d.rows.forEach((r) => all.push([...VTOV_HF.map(([k]) => d.h[k] || ''), ...VTOV_COLS.map(([k]) => cell(r, k))])));
       const ws = XLSX.utils.aoa_to_sheet(all);
       ws['!cols'] = [18, 20, 38, 18, 8].map((w) => ({ wch: w }));
+      ws['!autofilter'] = { ref: `A1:E${Math.max(1, all.length)}` };
       XLSX.utils.book_append_sheet(wb, ws, 'Semua DO');
-
-      const used = new Set(['Semua DO']);
-      vtovDocs.forEach((d, i) => {
-        const n = (d.h.do_no || 'DO ' + (i + 1)).replace(/[\\\/?*\[\]:]/g, '-').slice(0, 28);
-        let nm = n;
-        let c = 2;
-        while (used.has(nm)) nm = n.slice(0, 26) + '-' + c++;
-        used.add(nm);
-        const a = VTOV_HF.map(([k, l]) => [l, d.h[k] || '']);
-        a.push([]);
-        a.push(VTOV_COLS.map((col) => col[1]));
-        d.rows.forEach((r) => a.push(VTOV_COLS.map(([k]) => cell(r, k))));
-        a.push([]);
-        a.push(['', 'Total qty', d.rows.reduce((s, r) => s + (vtovNum(r.qty) || 0), 0)]);
-        const s2 = XLSX.utils.aoa_to_sheet(a);
-        s2['!cols'] = [20, 38, 18, 8].map((w) => ({ wch: w }));
-        XLSX.utils.book_append_sheet(wb, s2, nm);
-      });
 
       const fileName = 'delivery-order-' + new Date().toISOString().slice(0, 10) + '.xlsx';
       XLSX.writeFile(wb, fileName);
-      vtovSt(`File Excel ${fileName} berhasil diunduh.`, 'o');
+      vtovSt(`File Excel ${fileName} berhasil diunduh (1 sheet: Semua DO).`, 'o');
       showToast('File Excel DO berhasil diunduh.', 'success');
     }
 
@@ -3060,15 +3020,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       });
 
       // SCAN V TO V events
-      const vtovKeyInput = document.getElementById('vtov-api-key');
-      if (vtovKeyInput) vtovKeyInput.value = localStorage.getItem('vtov_gemini_key') || '';
-      document.getElementById('vtov-save-key')?.addEventListener('click', () => {
-        const val = (vtovKeyInput?.value || '').trim();
-        if (val) localStorage.setItem('vtov_gemini_key', val);
-        else localStorage.removeItem('vtov_gemini_key');
-        showToast(val ? 'Gemini API Key tersimpan di browser.' : 'API Key dihapus (akan memakai Tesseract OCR).', 'success');
-      });
-
       const vtovDrop = document.getElementById('vtov-drop');
       const vtovFileInput = document.getElementById('vtov-file');
       if (vtovDrop && vtovFileInput) {
