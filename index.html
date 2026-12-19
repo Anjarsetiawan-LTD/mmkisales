@@ -14,7 +14,7 @@
   <!-- PDF.js untuk membaca PDF per halaman -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 
-  <!-- Tesseract.js untuk OCR Scan Dokumen -->
+  <!-- Tesseract.js untuk OCR Scan Dokumen (fallback V to V) -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 
   <!-- Google Fonts: Plus Jakarta Sans -->
@@ -494,12 +494,12 @@
           <div id="upload-log-box" class="is-hidden glass-card rounded-2xl p-4 text-xs text-slate-700 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto custom-scroll"></div>
         </section>
 
-        <!-- ==================== PAGE: FILE SCAN ==================== -->
+        <!-- ==================== PAGE: FILE SCAN (GAYA KARTU V TO V + MATCH RECON) ==================== -->
         <section id="page-scans" class="is-hidden space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h2 class="text-2xl font-bold text-slate-900 tracking-tight">File Scan Dokumen PO / GR / DO</h2>
-              <p class="text-sm text-slate-500">Unggah beberapa file PDF scan atau gambar secara bertahap sebelum atau sesudah data INTACS &amp; Invoice masuk. Hasilnya otomatis terhubung ke <span class="font-semibold text-slate-700">Data Recon</span> beserta nomor halamannya.</p>
+              <p class="text-sm text-slate-500">Unggah file PDF scan atau gambar. Tampilan hasil dibuat seperti kartu DO di <span class="font-semibold text-slate-700">SCAN V TO V</span> dan otomatis dicocokkan ke <span class="font-semibold text-slate-700">Data Recon</span> (hijau = match, merah = selisih).</p>
             </div>
           </div>
 
@@ -537,33 +537,31 @@
             <div id="multi-scan-log" class="is-hidden bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-[11px] font-mono text-slate-700 max-h-40 overflow-y-auto custom-scroll whitespace-pre-wrap"></div>
           </div>
 
-          <!-- Daftar PO & Halaman Hasil Scan -->
-          <div class="glass-card rounded-2xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-2">
-              <h3 class="text-sm font-bold text-slate-900">Indeks Hasil Scan per PO</h3>
-              <div class="flex items-center gap-2">
-                <span id="scan-index-count" class="text-xs font-semibold text-slate-500">0 PO terscan</span>
-                <button type="button" id="btn-clear-all-scans"
-                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-[11px] font-semibold transition">
-                  Hapus Semua Scan
-                </button>
-              </div>
+          <!-- Ringkasan & Export File Scan -->
+          <div id="fscan-summary" class="is-hidden glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+              <strong id="fscan-cnt" class="text-sm font-bold text-slate-900">0 DO/PO, 0 baris item</strong>
+              <p class="text-xs text-slate-500 mt-0.5">
+                <span class="font-semibold text-emerald-700">Hijau</span> = Qty match dengan Data Recon &bull;
+                <span class="font-semibold text-rose-600">Merah</span> = Selisih &bull;
+                Klik <strong>Order Ref (No PO)</strong> untuk langsung membuka di Data Recon.
+              </p>
             </div>
-            <div class="overflow-x-auto custom-scroll">
-              <table class="w-full text-left border-collapse min-w-[760px]">
-                <thead>
-                  <tr class="bg-slate-50/90 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                    <th class="px-4 py-3.5">PO No</th>
-                    <th class="px-4 py-3.5">File &amp; Halaman</th>
-                    <th class="px-4 py-3.5">DO Terbaca</th>
-                    <th class="px-4 py-3.5">Part No Terbaca</th>
-                    <th class="px-4 py-3.5 text-center">Aksi</th>
-                  </tr>
-                </thead>
-                <tbody id="scans-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
-              </table>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="fscan-xl"
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                Export ke Excel (.xlsx)
+              </button>
+              <button type="button" id="btn-clear-all-scans"
+                class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-semibold transition shrink-0">
+                Hapus Semua Scan
+              </button>
             </div>
           </div>
+
+          <!-- Daftar Kartu per DO / PO -->
+          <div id="fscan-cards" class="space-y-4"></div>
         </section>
 
         <!-- ==================== PAGE: SCAN V TO V (DO -> EXCEL) ==================== -->
@@ -816,7 +814,8 @@
         <div id="view-scan-meta" class="space-y-2 text-xs bg-slate-50 rounded-2xl p-4 border border-slate-200"></div>
 
         <div class="flex-1 overflow-y-auto custom-scroll space-y-2">
-          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Teks Hasil OCR per Halaman</div>
+          <div id="view-scan-items-table" class="overflow-x-auto custom-scroll border border-slate-200 rounded-2xl bg-white"></div>
+          <div class="text-[11px] font-bold text-slate-500 uppercase tracking-wider pt-2">Ringkasan Baris Terbaca</div>
           <pre id="view-scan-text" class="text-[11px] font-mono bg-slate-900 text-slate-100 rounded-2xl p-4 whitespace-pre-wrap leading-relaxed"></pre>
         </div>
 
@@ -1233,7 +1232,7 @@
     }
 
     // =========================================================================
-    // FILE SCAN (GEMINI ONLY, PER HALAMAN/DO TANPA AGREGASI, MATCH KE RECON)
+    // 7. FILE SCAN HELPERS (MATCH KE DATA RECON & NAVIGASI PO)
     // =========================================================================
     const fileScanNorm = (v) => String(v ?? '').trim().toUpperCase();
     const fileScanNum = (v) => {
@@ -1262,32 +1261,80 @@
       if (!recon || qtyScan === null) {
         return {
           status: 'NO_RECON',
-          rowClass: 'bg-slate-50',
-          qtyClass: 'text-slate-600',
+          rowClass: 'bg-slate-50/60',
+          qtyClass: 'text-slate-600 font-semibold',
           badge: 'Belum di Recon',
+          badgeClass: 'bg-slate-100 text-slate-600 border-slate-200',
           refText: '-'
         };
       }
 
       const qtyIntacs = Number(recon.intacs_qty ?? recon.qty_intacs ?? 0);
-      const qtyGr = Number(recon.gr_qty ?? recon.invoice_qty ?? recon.qty_gr ?? 0);
+      const qtyGr = Number(recon.gr_qty ?? recon.qty_invoice ?? recon.invoice_qty ?? recon.qty_gr ?? 0);
       const isMatch = qtyScan === qtyIntacs && qtyScan === qtyGr;
 
       return isMatch
         ? {
             status: 'MATCH',
-            rowClass: 'bg-emerald-50/40',
-            qtyClass: 'text-emerald-700 font-bold',
+            rowClass: 'bg-emerald-50/60',
+            qtyClass: 'text-emerald-700 font-extrabold',
             badge: 'Match',
-            refText: `INTACS ${qtyIntacs} / GR ${qtyGr}`
+            badgeClass: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+            refText: `INTACS ${fmtNum(qtyIntacs)} / GR ${fmtNum(qtyGr)}`
           }
         : {
             status: 'DIFF',
-            rowClass: 'bg-rose-50',
-            qtyClass: 'text-rose-700 bg-rose-100 font-bold rounded px-2 py-0.5',
+            rowClass: 'bg-rose-50/70',
+            qtyClass: 'text-rose-700 font-extrabold',
             badge: 'Selisih',
-            refText: `INTACS ${qtyIntacs} / GR ${qtyGr}`
+            badgeClass: 'bg-rose-50 text-rose-700 border-rose-200',
+            refText: `INTACS ${fmtNum(qtyIntacs)} / GR ${fmtNum(qtyGr)}`
           };
+    }
+
+    function jumpToReconPo(poNo) {
+      const cleanPo = String(poNo || '').trim();
+      if (!cleanPo || cleanPo === 'UNKNOWN_PO') return;
+      expandedPOs.add(cleanPo);
+      const searchEl = document.getElementById('recon-search');
+      if (searchEl) searchEl.value = cleanPo;
+      switchPage('recon');
+      showToast(`Membuka PO ${cleanPo} di Data Recon.`, 'info');
+    }
+
+    function buildScanCardsFromStore() {
+      const cards = [];
+      Object.entries(store.po_scans || {}).forEach(([poNo, rec]) => {
+        const items = parseJsonArrayGuard(rec.items);
+        const byDo = new Map();
+
+        if (!items.length) {
+          byDo.set(rec.dos?.[0] || '-', {
+            h: { do_no: rec.dos?.[0] || '', order_ref: poNo },
+            rows: [],
+            source: rec.fileName || poNo
+          });
+        } else {
+          items.forEach((it) => {
+            const doKey = String(it.do_no || '-').trim();
+            if (!byDo.has(doKey)) {
+              byDo.set(doKey, {
+                h: { do_no: it.do_no || '', order_ref: it.order_ref || poNo },
+                rows: [],
+                source: `${it.fileName || rec.fileName || ''}${it.page ? ` (hal ${it.page})` : ''}`
+              });
+            }
+            byDo.get(doKey).rows.push({
+              part_name: it.part_name || '',
+              part_no: it.part_no || '',
+              qty: it.qty ?? ''
+            });
+          });
+        }
+
+        byDo.forEach((card) => cards.push(card));
+      });
+      return cards;
     }
 
     function evaluateScanMatchForPo(poNo, scanRecord) {
@@ -1593,43 +1640,210 @@
       document.getElementById('count-invoice').textContent = `Tersimpan: ${fmtNum(store.invoice_records.length)} baris`;
     }
 
+    // --- Render Kartu File Scan (Gaya V to V + Match Data Recon) ---
     function renderScansTable() {
-      const tbody = document.getElementById('scans-tbody');
-      const countEl = document.getElementById('scan-index-count');
-      if (!tbody) return;
+      const summaryEl = document.getElementById('fscan-summary');
+      const cntEl = document.getElementById('fscan-cnt');
+      const box = document.getElementById('fscan-cards');
+      if (!box) return;
 
-      const entries = Object.entries(store.po_scans || {});
-      if (countEl) countEl.textContent = `${entries.length} PO terscan`;
+      const cards = buildScanCardsFromStore();
+      const totalRows = cards.reduce((sum, c) => sum + c.rows.length, 0);
 
-      if (!entries.length) {
-        tbody.innerHTML = `<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400">Belum ada file scan yang diproses.</td></tr>`;
+      if (summaryEl) summaryEl.classList.toggle('is-hidden', !cards.length);
+      if (cntEl) cntEl.textContent = `${cards.length} DO/PO, ${totalRows} baris item`;
+
+      if (!cards.length) {
+        box.innerHTML = `<div class="glass-card rounded-2xl p-10 text-center text-xs text-slate-400">Belum ada file scan yang diproses.</div>`;
         return;
       }
 
-      tbody.innerHTML = entries.map(([poNo, rec]) => {
-        const evalInfo = evaluateScanMatchForPo(poNo, rec);
-        const pageInfo = (rec.matches || []).map((m) => `${m.fileName} (Hal. ${m.page})`).join(', ') || `${rec.fileName}`;
-        return `
-          <tr class="hover:bg-slate-50/80">
-            <td class="px-4 py-3 font-bold text-slate-900 whitespace-nowrap">
-              ${poNo}
-              ${evalInfo ? `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold ${evalInfo.isMatched ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}">${evalInfo.isMatched ? 'Sesuai' : 'Perlu Cek'}</span>` : ''}
-            </td>
-            <td class="px-4 py-3 text-slate-700">${pageInfo}</td>
-            <td class="px-4 py-3 font-semibold text-slate-700">${(rec.dos || []).join(', ') || '-'}</td>
-            <td class="px-4 py-3 text-slate-600 max-w-xs truncate" title="${(rec.parts || []).join(', ')}">${(rec.parts || []).join(', ') || '-'}</td>
-            <td class="px-4 py-3 text-center">
-              <button type="button" data-open-scan="${poNo}" class="btn-open-scan-row px-3 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-[11px]">
-                Lihat Detail
-              </button>
-            </td>
-          </tr>
-        `;
-      }).join('');
+      const reconMap = buildReconItemMap();
+      box.textContent = '';
 
-      document.querySelectorAll('.btn-open-scan-row').forEach((b) => {
-        b.addEventListener('click', () => openScanModalForPo(b.dataset.openScan));
+      cards.forEach((d) => {
+        const poNo = String(d.h.order_ref || '').trim();
+        const poReconRows = (store.recon_results || []).filter((r) => fileScanNorm(r.po_no) === fileScanNorm(poNo));
+        const hasReconPo = poReconRows.length > 0;
+        const allPoMatch = hasReconPo && d.rows.length > 0 && d.rows.every((r) => {
+          return matchScanRowDirect(poNo, r, reconMap).status === 'MATCH';
+        });
+
+        const card = document.createElement('div');
+        card.className = `glass-card rounded-2xl p-5 space-y-4 border-l-4 ${
+          !hasReconPo
+            ? 'border-l-slate-300'
+            : allPoMatch
+              ? 'border-l-emerald-500'
+              : 'border-l-rose-500'
+        }`;
+
+        const top = document.createElement('div');
+        top.className = 'flex flex-wrap items-start justify-between gap-2';
+
+        const left = document.createElement('div');
+        const ttl = document.createElement('div');
+        ttl.className = 'flex flex-wrap items-center gap-2';
+        ttl.innerHTML = `
+          <strong class="text-sm font-bold text-slate-900">DO ${d.h.do_no || '(tanpa nomor)'}</strong>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+            !hasReconPo
+              ? 'bg-slate-100 text-slate-600 border-slate-200'
+              : allPoMatch
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
+          }">${!hasReconPo ? 'Belum di Recon' : allPoMatch ? 'PO Match Recon' : 'PO Selisih Recon'}</span>
+        `;
+        const sub = document.createElement('div');
+        sub.className = 'text-xs text-slate-500 mt-0.5';
+        sub.textContent = d.source;
+        left.append(ttl, sub);
+
+        const actions = document.createElement('div');
+        actions.className = 'flex flex-wrap items-center gap-2';
+
+        if (poNo && poNo !== 'UNKNOWN_PO') {
+          const goPoBtn = document.createElement('button');
+          goPoBtn.type = 'button';
+          goPoBtn.className = `px-3 py-1.5 rounded-xl text-xs font-semibold transition border ${
+            allPoMatch
+              ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border-emerald-200'
+              : 'bg-sky-50 hover:bg-sky-100 text-sky-700 border-sky-200'
+          }`;
+          goPoBtn.textContent = `Buka PO ${poNo} di Recon →`;
+          goPoBtn.onclick = () => jumpToReconPo(poNo);
+          actions.append(goPoBtn);
+        }
+
+        const delPoBtn = document.createElement('button');
+        delPoBtn.type = 'button';
+        delPoBtn.className = 'px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold transition';
+        delPoBtn.textContent = 'Hapus DO';
+        delPoBtn.onclick = async () => {
+          if (!poNo) return;
+          delete store.po_scans[poNo];
+          if (!IS_PREVIEW && supabase) {
+            await supabase.from('po_scan_records').delete().eq('po_no', poNo);
+          }
+          renderScansTable();
+          renderReconTable();
+        };
+        actions.append(delPoBtn);
+
+        top.append(left, actions);
+        card.append(top);
+
+        // Header input NO. DO & ORDER REF (NO PO)
+        const g = document.createElement('div');
+        g.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
+        VTOV_HF.forEach(([k, l]) => {
+          const w = document.createElement('div');
+          const lb = document.createElement('label');
+          lb.className = 'block text-xs font-semibold text-slate-600 uppercase mb-1';
+          lb.textContent = l;
+          const inp = document.createElement('input');
+          inp.type = 'text';
+          inp.readOnly = true;
+          inp.value = d.h[k] || '';
+          inp.className = 'w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/70 text-sm font-semibold text-slate-800';
+          if (k === 'order_ref' && inp.value && inp.value !== 'UNKNOWN_PO') {
+            inp.className += ' cursor-pointer hover:border-sky-400 text-sky-700';
+            inp.title = 'Klik untuk buka PO di Data Recon';
+            inp.onclick = () => jumpToReconPo(inp.value);
+          }
+          w.append(lb, inp);
+          g.append(w);
+        });
+        card.append(g);
+
+        // Tabel item PART NAME, PART NO, QTY + REF RECON + STATUS
+        const wr = document.createElement('div');
+        wr.className = 'overflow-x-auto custom-scroll border border-slate-200 rounded-xl';
+        const tbl = document.createElement('table');
+        tbl.className = 'w-full text-left border-collapse min-w-[680px] text-xs';
+        tbl.innerHTML = `
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+              <th class="px-3 py-2.5">Part Name</th>
+              <th class="px-3 py-2.5">Part No</th>
+              <th class="px-3 py-2.5 text-right">Qty</th>
+              <th class="px-3 py-2.5">Ref Recon (Intacs / GR)</th>
+              <th class="px-3 py-2.5 text-center">Status</th>
+            </tr>
+          </thead>
+        `;
+
+        const tbody = document.createElement('tbody');
+        tbody.className = 'divide-y divide-slate-100 bg-white';
+
+        if (!d.rows.length) {
+          tbody.innerHTML = `<tr><td colspan="5" class="px-3 py-4 text-center text-slate-400">Tidak ada baris item terbaca.</td></tr>`;
+        } else {
+          d.rows.forEach((r) => {
+            const m = matchScanRowDirect(poNo, r, reconMap);
+            const tr = document.createElement('tr');
+            tr.className = m.rowClass;
+            tr.innerHTML = `
+              <td class="px-3 py-2 text-slate-800">${r.part_name || '-'}</td>
+              <td class="px-3 py-2 font-bold text-slate-900">${r.part_no || '-'}</td>
+              <td class="px-3 py-2 text-right ${m.qtyClass}">${r.qty ?? '-'}</td>
+              <td class="px-3 py-2 text-[11px] font-semibold text-slate-600">${m.refText}</td>
+              <td class="px-3 py-2 text-center">
+                <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${m.badgeClass}">${m.badge}</span>
+              </td>
+            `;
+            tbody.append(tr);
+          });
+        }
+
+        tbl.append(tbody);
+        wr.append(tbl);
+        card.append(wr);
+
+        const ft = document.createElement('div');
+        ft.className = 'flex items-center justify-between gap-2 text-xs';
+        const totalQty = d.rows.reduce((a, r) => a + (vtovNum(r.qty) || 0), 0);
+        ft.innerHTML = `
+          <span class="text-slate-500">PO: <button type="button" class="font-bold text-sky-700 underline" data-jump-po="${poNo}">${poNo || '-'}</button></span>
+          <span class="font-bold text-slate-700">Total qty: ${fmtNum(totalQty)}</span>
+        `;
+        ft.querySelector('[data-jump-po]')?.addEventListener('click', () => jumpToReconPo(poNo));
+        card.append(ft);
+
+        box.append(card);
       });
+    }
+
+    function exportFileScanExcel() {
+      const cards = buildScanCardsFromStore();
+      if (!cards.length) return showToast('Belum ada data hasil scan untuk diexport.', 'warning');
+      if (!window.XLSX) return showToast('Library Excel belum termuat.', 'error');
+
+      const reconMap = buildReconItemMap();
+      const rows = [['No. DO', 'Order Ref (No PO)', 'Part Name', 'Part No', 'Qty Scan', 'Ref Recon', 'Status Recon']];
+
+      cards.forEach((d) => {
+        const poNo = d.h.order_ref || '';
+        d.rows.forEach((r) => {
+          const m = matchScanRowDirect(poNo, r, reconMap);
+          rows.push([
+            d.h.do_no || '',
+            poNo,
+            r.part_name || '',
+            r.part_no || '',
+            fileScanNum(r.qty) ?? (r.qty || ''),
+            m.refText,
+            m.status
+          ]);
+        });
+      });
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws['!cols'] = [{ wch: 18 }, { wch: 18 }, { wch: 32 }, { wch: 18 }, { wch: 10 }, { wch: 24 }, { wch: 14 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'File_Scan_Recon');
+      XLSX.writeFile(wb, `File_Scan_Recon_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast('File Excel hasil scan berhasil diunduh.', 'success');
     }
 
     function renderReportTable() {
@@ -1900,16 +2114,8 @@
         <div><span class="text-slate-500">Part No Terbaca:</span> <strong class="text-slate-800">${(rec.parts || []).join(', ') || '-'}</strong></div>
       `;
 
-      const textEl = document.getElementById('view-scan-text');
+      const tableWrap = document.getElementById('view-scan-items-table');
       const items = parseJsonArrayGuard(rec.items);
-      let tableWrap = document.getElementById('view-scan-items-table');
-
-      if (!tableWrap && textEl?.parentElement) {
-        tableWrap = document.createElement('div');
-        tableWrap.id = 'view-scan-items-table';
-        tableWrap.className = 'overflow-x-auto custom-scroll border border-slate-200 rounded-2xl bg-white mb-3';
-        textEl.parentElement.insertBefore(tableWrap, textEl);
-      }
 
       if (tableWrap) {
         if (!items.length) {
@@ -1949,7 +2155,7 @@
         }
       }
 
-      textEl.textContent = rec.rawText || '(Ringkasan kosong)';
+      document.getElementById('view-scan-text').textContent = rec.rawText || '(Ringkasan kosong)';
       document.getElementById('modal-view-scan').classList.remove('is-hidden');
     }
 
@@ -2041,7 +2247,6 @@
               });
             }
 
-            // Simpan baris per halaman/DO apa adanya (tanpa agregasi qty) + hasil match ke Recon
             const existingItems = parseJsonArrayGuard(existing.items);
             const taggedItems = items.map((it) => {
               const row = {
@@ -2266,7 +2471,7 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
           const partNo = partMatch[0];
           const qtyMatch = line.match(/\b(\d{1,5})\s*(?:PCS|EA|UNIT|SET)?\s*$/i);
           const qty = qtyMatch ? qtyMatch[1] : '';
-          const partName = line.replace(partNo, '').replace(/\b\d{1,5}\s*(?:PCS|EA|UNIT|SET)?\s*$/i, '').replace(/^\s*\d+\s*/, '').trim();
+          const partName = line.replace(partNo, '').replace(/\b(\d{1,5})\s*(?:PCS|EA|UNIT|SET)?\s*$/i, '').replace(/^\s*\d+\s*/, '').trim();
           items.push({ part_name: partName, part_no: partNo, qty });
         }
       });
@@ -3211,6 +3416,7 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       // File Scan actions
       document.getElementById('btn-process-scan-queue')?.addEventListener('click', handleProcessScanQueue);
       document.getElementById('btn-clear-all-scans')?.addEventListener('click', handleClearAllScans);
+      document.getElementById('fscan-xl')?.addEventListener('click', exportFileScanExcel);
       document.getElementById('btn-close-view-scan')?.addEventListener('click', () => {
         document.getElementById('modal-view-scan').classList.add('is-hidden');
       });
@@ -3219,8 +3425,7 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       });
       document.getElementById('btn-filter-from-scan')?.addEventListener('click', () => {
         if (activeScanPoForModal) {
-          document.getElementById('recon-search').value = activeScanPoForModal;
-          switchPage('recon');
+          jumpToReconPo(activeScanPoForModal);
         }
         document.getElementById('modal-view-scan').classList.add('is-hidden');
       });
