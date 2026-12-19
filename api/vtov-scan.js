@@ -1,10 +1,11 @@
 const MODELS = [
   "gemini-3.5-flash-lite",
-  "gemini-2.5-flash-lite",
+  "gemini-3-flash-preview",
   "gemini-2.5-flash"
 ];
 
 const RETRYABLE_STATUS = new Set([408, 429, 500, 502, 503, 504]);
+const FALLBACK_ON_STATUS = new Set([400, 404, 408, 429, 500, 502, 503, 504]);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 async function callGeminiModel(model, payload, apiKey, timeoutMs = 25000) {
@@ -61,8 +62,8 @@ export default async function handler(req, res) {
           parts: [
             { text: prompt },
             {
-              inline_data: {
-                mime_type: safeMime,
+              inlineData: {
+                mimeType: safeMime,
                 data: imageBase64
               }
             }
@@ -90,14 +91,22 @@ export default async function handler(req, res) {
         lastStatus = result.status;
         lastMessage = result.data?.error?.message || `Gemini API error (${result.status})`;
 
-        if (!RETRYABLE_STATUS.has(result.status)) {
+        if (result.status === 401 || result.status === 403) {
           return res.status(result.status).json({ error: lastMessage, model });
+        }
+
+        if (!RETRYABLE_STATUS.has(result.status)) {
+          break;
         }
 
         if (attempt < 2) {
           const jitter = Math.floor(Math.random() * 250);
           await sleep(600 * (attempt + 1) + jitter);
         }
+      }
+
+      if (!FALLBACK_ON_STATUS.has(lastStatus)) {
+        break;
       }
     }
 
