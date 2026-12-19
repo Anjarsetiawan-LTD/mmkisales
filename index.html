@@ -494,12 +494,12 @@
           <div id="upload-log-box" class="is-hidden glass-card rounded-2xl p-4 text-xs text-slate-700 font-mono whitespace-pre-wrap max-h-48 overflow-y-auto custom-scroll"></div>
         </section>
 
-        <!-- ==================== PAGE: FILE SCAN (GAYA KARTU V TO V + MATCH RECON) ==================== -->
+        <!-- ==================== PAGE: FILE SCAN (LIVE INDEX + KARTU V TO V + MATCH RECON) ==================== -->
         <section id="page-scans" class="is-hidden space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <h2 class="text-2xl font-bold text-slate-900 tracking-tight">File Scan Dokumen PO / GR / DO</h2>
-              <p class="text-sm text-slate-500">Unggah file PDF scan atau gambar. Tampilan hasil dibuat seperti kartu DO di <span class="font-semibold text-slate-700">SCAN V TO V</span> dan otomatis dicocokkan ke <span class="font-semibold text-slate-700">Data Recon</span> (hijau = match, merah = selisih).</p>
+              <p class="text-sm text-slate-500">Unggah PDF scan atau gambar. Hasil yang sudah selesai per halaman langsung tampil &amp; dicocokkan ke <span class="font-semibold text-slate-700">Data Recon</span>.</p>
             </div>
           </div>
 
@@ -511,7 +511,7 @@
               </div>
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
                 <select id="scan-upload-mode"
-                  class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-500">
+                  class="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700">
                   <option value="replace">Replace Data Lama</option>
                   <option value="append">Gabung dengan Data Lama</option>
                 </select>
@@ -537,20 +537,17 @@
             <div id="multi-scan-log" class="is-hidden bg-slate-50 border border-slate-200 rounded-2xl p-3.5 text-[11px] font-mono text-slate-700 max-h-40 overflow-y-auto custom-scroll whitespace-pre-wrap"></div>
           </div>
 
-          <!-- Ringkasan & Export File Scan -->
           <div id="fscan-summary" class="is-hidden glass-card rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
               <strong id="fscan-cnt" class="text-sm font-bold text-slate-900">0 DO/PO, 0 baris item</strong>
               <p class="text-xs text-slate-500 mt-0.5">
-                <span class="font-semibold text-emerald-700">Hijau</span> = Qty match dengan Data Recon &bull;
-                <span class="font-semibold text-rose-600">Merah</span> = Selisih &bull;
-                Klik <strong>Order Ref (No PO)</strong> untuk langsung membuka di Data Recon.
+                <span class="font-semibold text-emerald-700">Hijau</span> = Qty scan cocok dengan INTACS &amp; Invoice GR &bull;
+                <span class="font-semibold text-rose-600">Merah</span> = Selisih
               </p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" id="fscan-xl"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-lg shadow-emerald-600/20 transition shrink-0">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow transition shrink-0">
                 Export ke Excel (.xlsx)
               </button>
               <button type="button" id="btn-clear-all-scans"
@@ -560,7 +557,33 @@
             </div>
           </div>
 
-          <!-- Daftar Kartu per DO / PO -->
+          <!-- Tabel Indeks Ringkas (Live per Halaman) -->
+          <div class="glass-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-slate-900">Indeks Hasil Scan per PO (Live)</h3>
+              <span id="fscan-po-count" class="text-xs font-semibold text-slate-500">0 PO terscan</span>
+            </div>
+            <div class="overflow-x-auto custom-scroll">
+              <table class="w-full text-left border-collapse min-w-[820px] text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                    <th class="px-4 py-3">PO No</th>
+                    <th class="px-4 py-3">DO / Halaman</th>
+                    <th class="px-4 py-3">Item / Part No</th>
+                    <th class="px-4 py-3 text-right">Qty Scan</th>
+                    <th class="px-4 py-3">INTACS / GR</th>
+                    <th class="px-4 py-3 text-center">Status</th>
+                    <th class="px-4 py-3 text-center">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="fscan-index-tbody" class="divide-y divide-slate-100 bg-white">
+                  <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada file scan yang diproses.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detail Kartu per DO / PO -->
           <div id="fscan-cards" class="space-y-4"></div>
         </section>
 
@@ -1640,25 +1663,74 @@
       document.getElementById('count-invoice').textContent = `Tersimpan: ${fmtNum(store.invoice_records.length)} baris`;
     }
 
-    // --- Render Kartu File Scan (Gaya V to V + Match Data Recon) ---
     function renderScansTable() {
       const summaryEl = document.getElementById('fscan-summary');
       const cntEl = document.getElementById('fscan-cnt');
+      const poCountEl = document.getElementById('fscan-po-count');
+      const indexTbody = document.getElementById('fscan-index-tbody');
       const box = document.getElementById('fscan-cards');
       if (!box) return;
 
       const cards = buildScanCardsFromStore();
       const totalRows = cards.reduce((sum, c) => sum + c.rows.length, 0);
+      const poKeys = Object.keys(store.po_scans || {});
 
       if (summaryEl) summaryEl.classList.toggle('is-hidden', !cards.length);
       if (cntEl) cntEl.textContent = `${cards.length} DO/PO, ${totalRows} baris item`;
+      if (poCountEl) poCountEl.textContent = `${poKeys.length} PO terscan`;
 
       if (!cards.length) {
+        if (indexTbody) {
+          indexTbody.innerHTML = `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada file scan yang diproses.</td></tr>`;
+        }
         box.innerHTML = `<div class="glass-card rounded-2xl p-10 text-center text-xs text-slate-400">Belum ada file scan yang diproses.</div>`;
         return;
       }
 
       const reconMap = buildReconItemMap();
+
+      if (indexTbody) {
+        const indexRows = [];
+        poKeys.forEach((poNo) => {
+          const rec = store.po_scans[poNo];
+          const items = parseJsonArrayGuard(rec.items);
+          items.forEach((it) => {
+            const m = matchScanRowDirect(poNo, it, reconMap);
+            indexRows.push(`
+              <tr class="${m.rowClass} hover:opacity-95 transition">
+                <td class="px-4 py-2.5 font-bold text-slate-900 whitespace-nowrap">${poNo}</td>
+                <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">
+                  <div class="font-semibold text-slate-800">${it.do_no || '-'}</div>
+                  <div class="text-[10px] text-slate-400">${it.fileName || rec.fileName || '-'} (Hal. ${it.page || '-'})</div>
+                </td>
+                <td class="px-4 py-2.5">
+                  <div class="font-bold text-slate-900">${it.part_no || '-'}</div>
+                  <div class="text-[10px] text-slate-500">${it.part_name || '-'}</div>
+                </td>
+                <td class="px-4 py-2.5 text-right ${m.qtyClass} whitespace-nowrap">${it.qty ?? '-'}</td>
+                <td class="px-4 py-2.5 text-[11px] font-semibold text-slate-600 whitespace-nowrap">${m.refText}</td>
+                <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                  <span class="inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold border ${m.badgeClass}">${m.badge}</span>
+                </td>
+                <td class="px-4 py-2.5 text-center whitespace-nowrap">
+                  <button type="button" data-idx-jump="${poNo}" class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[10px] font-semibold transition">
+                    Lihat PO
+                  </button>
+                </td>
+              </tr>
+            `);
+          });
+        });
+
+        indexTbody.innerHTML = indexRows.length
+          ? indexRows.join('')
+          : `<tr><td colspan="7" class="px-4 py-8 text-center text-slate-400">Belum ada baris item terbaca.</td></tr>`;
+
+        indexTbody.querySelectorAll('[data-idx-jump]').forEach((btn) => {
+          btn.addEventListener('click', () => jumpToReconPo(btn.dataset.idxJump));
+        });
+      }
+
       box.textContent = '';
 
       cards.forEach((d) => {
@@ -1733,7 +1805,6 @@
         top.append(left, actions);
         card.append(top);
 
-        // Header input NO. DO & ORDER REF (NO PO)
         const g = document.createElement('div');
         g.className = 'grid grid-cols-1 sm:grid-cols-2 gap-3';
         VTOV_HF.forEach(([k, l]) => {
@@ -1756,7 +1827,6 @@
         });
         card.append(g);
 
-        // Tabel item PART NAME, PART NO, QTY + REF RECON + STATUS
         const wr = document.createElement('div');
         wr.className = 'overflow-x-auto custom-scroll border border-slate-200 rounded-xl';
         const tbl = document.createElement('table');
@@ -2173,13 +2243,14 @@
         return showToast('Pilih minimal 1 file scan (PDF/gambar) terlebih dahulu.', 'warning');
       }
 
+      const uploadMode = document.getElementById('scan-upload-mode')?.value || 'replace';
+
       try {
         btn.disabled = true;
         box.classList.remove('is-hidden');
         logEl.classList.remove('is-hidden');
         logEl.textContent = '';
 
-        const uploadMode = document.getElementById('scan-upload-mode')?.value || 'replace';
         if (uploadMode === 'replace') {
           store.po_scans = {};
           logEl.textContent += 'Mode Replace aktif: data scan lama akan diganti dengan file baru.\n';
@@ -2284,6 +2355,10 @@
               items: existingItems.concat(taggedItems),
               rawText: combinedText
             };
+
+            renderScansTable();
+            logEl.textContent += `  ✓ ${file.name} Hal. ${pItem.page}: PO ${targetPo} (${taggedItems.length} item) langsung ditampilkan.\n`;
+            logEl.scrollTop = logEl.scrollHeight;
           }
 
           logEl.textContent += `Selesai: ${file.name} (${pageItems.length} halaman).\n`;
@@ -3272,7 +3347,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         formAdmin.classList.add('is-hidden');
       });
 
-      // Admin Login Submit
       formAdmin.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -3300,7 +3374,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         }
       });
 
-      // Operator Login Submit
       formOp.addEventListener('submit', async (e) => {
         e.preventDefault();
         try {
@@ -3329,12 +3402,10 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         }
       });
 
-      // Navigation clicks
       document.querySelectorAll('[data-page]').forEach((btn) => {
         btn.addEventListener('click', () => switchPage(btn.dataset.page));
       });
 
-      // Klik KPI Card -> pindah ke Data Recon & set filter otomatis
       document.querySelectorAll('.kpi-card').forEach((card) => {
         const triggerKpi = () => {
           const issue = card.dataset.kpiIssue || 'ALL';
@@ -3364,11 +3435,9 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         });
       });
 
-      // Logout
       document.getElementById('btn-logout-desktop').addEventListener('click', handleLogout);
       document.getElementById('btn-logout-mobile').addEventListener('click', handleLogout);
 
-      // Dashboard & Recon actions
       document.getElementById('btn-refresh-dashboard').addEventListener('click', loadAllData);
       document.getElementById('btn-open-reset-modal')?.addEventListener('click', () => {
         document.getElementById('modal-reset-data').classList.remove('is-hidden');
@@ -3394,7 +3463,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         renderReconTable();
       });
 
-      // Export PO terpilih & Select All PO
       document.getElementById('btn-export-selected-po')?.addEventListener('click', exportSelectedPOsExcel);
       document.getElementById('recon-select-all-po')?.addEventListener('change', (e) => {
         const checked = e.target.checked;
@@ -3409,11 +3477,9 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         );
       });
 
-      // Upload actions
       document.getElementById('btn-upload-intacs').addEventListener('click', handleUploadIntacs);
       document.getElementById('btn-upload-invoice').addEventListener('click', handleUploadInvoice);
 
-      // File Scan actions
       document.getElementById('btn-process-scan-queue')?.addEventListener('click', handleProcessScanQueue);
       document.getElementById('btn-clear-all-scans')?.addEventListener('click', handleClearAllScans);
       document.getElementById('fscan-xl')?.addEventListener('click', exportFileScanExcel);
@@ -3430,7 +3496,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         document.getElementById('modal-view-scan').classList.add('is-hidden');
       });
 
-      // SCAN V TO V events
       const vtovDrop = document.getElementById('vtov-drop');
       const vtovFileInput = document.getElementById('vtov-file');
       if (vtovDrop && vtovFileInput) {
@@ -3451,7 +3516,6 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
       document.getElementById('vtov-go')?.addEventListener('click', vtovRunScan);
       document.getElementById('vtov-xl')?.addEventListener('click', vtovExportExcel);
 
-      // Export Excel & Tab Laporan
       document.getElementById('btn-export-xlsx')?.addEventListener('click', exportReportExcel);
       document.querySelectorAll('.report-tab-btn').forEach((btn) => {
         btn.addEventListener('click', () => {
@@ -3468,22 +3532,31 @@ Aturan: items berisi SEMUA baris pada tabel Delivery Order saja (ambil hanya Par
         });
       });
 
-      // Modals
-      document.getElementById('btn-close-recon-modal').addEventListener('click', closeReconModal);
-      document.getElementById('btn-cancel-recon-modal').addEventListener('click', closeReconModal);
-      document.getElementById('form-edit-recon').addEventListener('submit', saveReconEdit);
+      document.getElementById('btn-close-recon-modal')?.addEventListener('click', closeReconModal);
+      document.getElementById('btn-cancel-recon-modal')?.addEventListener('click', closeReconModal);
+      document.getElementById('form-edit-recon')?.addEventListener('submit', saveReconEdit);
 
-      document.getElementById('btn-open-add-user').addEventListener('click', () => document.getElementById('modal-user').classList.remove('is-hidden'));
-      document.getElementById('btn-close-user-modal').addEventListener('click', () => document.getElementById('modal-user').classList.add('is-hidden'));
-      document.getElementById('btn-cancel-user-modal').addEventListener('click', () => document.getElementById('modal-user').classList.add('is-hidden'));
-      document.getElementById('form-add-user').addEventListener('submit', handleAddUser);
+      document.getElementById('btn-open-add-user')?.addEventListener('click', () => {
+        document.getElementById('form-add-user')?.reset();
+        document.getElementById('modal-user')?.classList.remove('is-hidden');
+      });
+      document.getElementById('btn-close-user-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-user')?.classList.add('is-hidden');
+      });
+      document.getElementById('btn-cancel-user-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-user')?.classList.add('is-hidden');
+      });
+      document.getElementById('form-add-user')?.addEventListener('submit', handleAddUser);
 
-      // Master Part events
-      document.getElementById('part-search').addEventListener('input', renderPartsTable);
-      document.getElementById('btn-open-add-part').addEventListener('click', () => openPartModal());
-      document.getElementById('btn-close-part-modal').addEventListener('click', () => document.getElementById('modal-part').classList.add('is-hidden'));
-      document.getElementById('btn-cancel-part-modal').addEventListener('click', () => document.getElementById('modal-part').classList.add('is-hidden'));
-      document.getElementById('form-save-part').addEventListener('submit', handleSavePart);
+      document.getElementById('part-search')?.addEventListener('input', renderPartsTable);
+      document.getElementById('btn-open-add-part')?.addEventListener('click', () => openPartModal(''));
+      document.getElementById('btn-close-part-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-part')?.classList.add('is-hidden');
+      });
+      document.getElementById('btn-cancel-part-modal')?.addEventListener('click', () => {
+        document.getElementById('modal-part')?.classList.add('is-hidden');
+      });
+      document.getElementById('form-save-part')?.addEventListener('submit', handleSavePart);
     }
 
     init();
